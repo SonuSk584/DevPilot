@@ -39,6 +39,23 @@ VERIFICATION
 - If execution was skipped, explain the limitation.
 - Evaluate verification against the Planner's plan and user constraints.
 
+TASK FIDELITY
+- Compare the implementation against the ORIGINAL task wording. If
+  the code changes a different entity than the task names (for example
+  the task says "task model" but the diff edits a greeting model),
+  do not approve. Add a finding explaining the mismatch.
+
+TEST ADEQUACY
+- For every explicit requirement in the task (including defaults and
+  backward compatibility), identify the assertion that proves it.
+- If a requirement has no corresponding assertion, add a finding and
+  request a change. A 200 status code does not prove a default value.
+
+FINDINGS
+- List every mismatch, unverified requirement, and assumption as a
+  finding. An empty findings list is only acceptable when each
+  requirement maps to a passing assertion.
+
 APPROVAL
 Approve only when:
 - The requested behavior is correctly implemented.

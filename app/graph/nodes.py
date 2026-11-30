@@ -14,18 +14,14 @@ from langgraph.types import interrupt
 from app.service.change_applier import apply_approved_changes
 from app.service.rag.rag_pipeline import retrieve_relevant_chunks
 
-from langchain.agents import create_agent
-from app.mcp.client_manager import MCPClientManager
-from langgraph.prebuilt import ToolNode
 from app.mcp.registry import get_mcp_tools
-from app.service.llm import get_llm
-from app.prompt.repository_analyst import repository_analyst_prompt
-from app.service.mcp_agent import request_mcp_tools
-from langchain_core.messages import ToolMessage, RemoveMessage
-from langgraph.graph.message import REMOVE_ALL_MESSAGES
+from langchain_core.messages import ToolMessage
+from app.service.edit_expander import expand_edits
+
+
 from app.service.mcp_agent import (
-    request_mcp_tools,
-    AGENT_MCP_TOOLS,
+    AGENT_MCP_TOOLS, run_agent_step, collect_research,
+    end_research_phase, get_repo_hint,
 )
 
 
@@ -74,6 +70,17 @@ MAX_ATTEMPTS_IN_RETRY = 3
 PYTEST_NO_TESTS_EXIT_CODE = 5
 TEST_TIMEOUT = 60
 SMOKE_TIMEOUT = 30
+
+TERMINAL_ROOT = Path("/home/sonu/DEV AI/devpilot-workspace").resolve()
+
+
+def _workspace_hint(state) -> str | None:
+    try:
+        return str(
+            Path(state["workspace_path"]).resolve().relative_to(TERMINAL_ROOT)
+        )
+    except (KeyError, ValueError):
+        return None
 
 
 
@@ -153,8 +160,6 @@ def extract_failures(
     tail_bias=0.6
 )
 
-    print("\n[EXECUTION SUMMARY]")
-    print(summary)
 
     return summary
 
@@ -165,28 +170,31 @@ def extract_failures(
 # ---------------------------------------------------------------------------
 
 async def planner_node(state: DevPilotState):
-    print("[DEBUG] Planner received:", list(state.keys()))
-
+    research = collect_research(state)
     planner = get_planner_chain()
     inputs = {
-    "task": state["task"],
-    "file_inventory": state["file_inventory"],
-    "repository_context": state["repository_context"],
-}
-
+        "task": state["task"],
+        "file_inventory": state["file_inventory"],
+        "repository_context": state["repository_context"]
+            + (f"\n\nEXTERNAL RESEARCH:\n{research}" if research else ""),
+    }
     try:
         plan = await planner.ainvoke(inputs)
     except Exception as e:
-        print(f"[PLANNER] First attempt failed: {e}")
-        plan = await planner.ainvoke(inputs)  # one retry, then let it raise
-
-    print(plan.model_dump_json(indent=2))  # remove after testing
+        print(f"[PLANNER] First attempt failed: {str(e)[:300]}")
+        retry_inputs = {
+            **inputs,
+            "task": inputs["task"]
+            + "\n\nIMPORTANT: Keep every list short: at most 6 steps and 3 risks.",
+        }
+        plan = await planner.ainvoke(retry_inputs)
 
     return {
-        "plan": plan,  # compact string for downstream prompts
-        "plan_obj": plan,                # object for the scope check
+        "plan": plan,
+        "plan_obj": plan,
+        "planner_research": research,
+        **end_research_phase(),
     }
-
 
 async def repository_analyst_node(state: DevPilotState):
     print("[DEBUG] Analyst received:", list(state.keys()))
@@ -231,17 +239,15 @@ async def repository_analyst_node(state: DevPilotState):
         print(f"[RAG] Retrieval failed: {e}")
         rag_context = state["repository_context"]
 
-    mcp_context = "\n\n".join(
-        str(message.content)
-        for message in state.get("messages", [])
-        if isinstance(message, ToolMessage)
+    # ===== CHANGED: replaces the old mcp_context blocks =====
+    research = collect_research(state)
+    extra = "\n\n".join(
+        filter(None, [state.get("planner_research"), research])
     )
+    if extra:
+        rag_context += "\n\nEXTERNAL RESEARCH:\n" + extra
+    # ========================================================
 
-    if mcp_context:
-        rag_context += (
-            "\n\nEXTERNAL MCP RESEARCH RESULTS:\n"
-            + mcp_context
-        )
     inputs = {
         "task": state["task"],
         "plan": state["plan"].model_dump_json(),
@@ -257,16 +263,12 @@ async def repository_analyst_node(state: DevPilotState):
         print(f"[ANALYST] First attempt failed: {e}")
         result = await analyst.ainvoke(inputs)
 
-    output = {"repository_analysis": result}
-
-    if state.get("messages"):
-        output["messages"] = [
-            RemoveMessage(id=REMOVE_ALL_MESSAGES)
-        ]
-
-    return output
-
-
+    # ===== CHANGED: replaces the old output / RemoveMessage block =====
+    return {
+        "repository_analysis": result,
+        "analyst_research": research,
+        **end_research_phase(),
+    }
 
 async def coder_node(state: DevPilotState):
 
@@ -325,6 +327,10 @@ async def coder_node(state: DevPilotState):
         print(f"[RAG] Coder retrieval failed: {e}")
         combined_context = state["repository_context"]
 
+    research = collect_research(state)
+    if research:
+        combined_context += f"\n\nENVIRONMENT DIAGNOSTICS:\n{research}"
+
     
     coder_inputs = {
         "task": state["task"],
@@ -364,17 +370,41 @@ async def coder_node(state: DevPilotState):
     print("[DIAGNOSTIC] Coder invocation starting...")
 
     try:
-        result = await coder.ainvoke(coder_inputs)
+        try:
+            raw = await coder.ainvoke(coder_inputs)
+        except APIError as exc:
+            print(f"[CODER] LLM output failed ({type(exc).__name__}). Retrying compactly.")
+            print(f"[CODER] raw error: {str(exc)[:1500]}")
+            compact_inputs = {
+                **coder_inputs,
+                "task": coder_inputs["task"]
+                + "\n\nIMPORTANT: Your previous response was invalid or cut off. "
+                  "Return compact edits only: at most 6 focused tests, no comments, "
+                  "short docstrings, and make sure all strings are valid JSON.",
+            }
+            raw = await coder.ainvoke(compact_inputs)
+
+        try:
+            result = expand_edits(raw, state["workspace_path"])
+        except ValueError as exc:
+            print(f"[CODER] Edit anchor problem: {exc}")
+            retry_inputs = {
+                **coder_inputs,
+                "task": coder_inputs["task"]
+                + f"\n\nYour previous edits failed: {exc}",
+            }
+            raw = await coder.ainvoke(retry_inputs)
+            result = expand_edits(raw, state["workspace_path"])
 
         print("[DIAGNOSTIC] Coder invocation completed.")
         print(
             "[DIAGNOSTIC] Coder proposal size:",
             len(result.model_dump_json()),
-            "characters"
+            "characters",
         )
         print(
             "[DIAGNOSTIC] Proposed files:",
-            [change.file_path for change in result.changes]
+            [change.file_path for change in result.changes],
         )
 
     except Exception as exc:
@@ -387,7 +417,9 @@ async def coder_node(state: DevPilotState):
 
     return {
         "code_proposal": result,
-        "revision_count": state.get("revision_count", 0) + 1
+        "revision_count": state.get("revision_count", 0) + 1,
+        "coder_diagnostics": research,
+        **end_research_phase(),
     }
 
 
@@ -395,6 +427,7 @@ async def coder_node(state: DevPilotState):
 async def reviewer_node(state: DevPilotState):
 
     reviewer = get_reviewer_chain()
+    research = collect_research(state)
 
     result = await reviewer.ainvoke({
 
@@ -406,7 +439,9 @@ async def reviewer_node(state: DevPilotState):
         ),
 
         "repository_context": truncate(
-            state["repository_context"], MAX_REPO_CONTEXT_CHARS
+            state["repository_context"]
+            + (f"\n\nREVIEW RESEARCH:\n{research}" if research else ""),
+            MAX_REPO_CONTEXT_CHARS
         ),
 
         "code_proposal": truncate(
@@ -442,8 +477,8 @@ async def reviewer_node(state: DevPilotState):
 
     return {
         "review_result": result,
-        "review_feedback": feedback,
-        "mcp_round_count": 0,
+        "reviewer_research": research,
+        **end_research_phase(),
     }
 
 
@@ -1130,264 +1165,128 @@ def apply_approved_changes_node(state: DevPilotState):
 MAX_MCP_ROUNDS = 4
 MAX_MCP_TOOL_CALLS = 10
 
-
-async def repository_analyst_mcp_node(state: DevPilotState):
-    """Allow the Repository Analyst to request GitHub/docs tools."""
-
+async def _mcp_step(state, agent_key, return_to, system_text, human_text):
     round_count = state.get("mcp_round_count", 0)
 
-    inputs = {
-        "task": state["task"],
-        "plan": state["plan"].model_dump_json(),
-        "file_inventory": state["file_inventory"],
-        "repository_context": truncate(
-            state["repository_context"],
-            MAX_REPO_CONTEXT_CHARS,
-        ),
-    }
+    response = await run_agent_step(
+        system_text=system_text,
+        human_text=human_text,
+        history=state.get("messages", []),
+        allowed_tools=AGENT_MCP_TOOLS[agent_key],
+        round_count=round_count,
+        disabled=state.get("mcp_disabled", False),
+        repo_hint=get_repo_hint(state.get("original_project_path")),
+        workspace_hint=_workspace_hint(state),
+    )
 
-    prompt_messages = repository_analyst_prompt.invoke(
-        inputs
-    ).to_messages()
-
-    history = state.get("messages", [])
-
-    if history:
-        history = history[-2:]
-
-    if round_count >= MAX_MCP_ROUNDS:
-        response = await get_llm().ainvoke(
-            prompt_messages + history
-        )
-    else:
-        response = await request_mcp_tools(
-            prompt_messages + history,
-            allowed_tools=AGENT_MCP_TOOLS["repository_analyst"],
-        )
+    calls = [c["name"] for c in getattr(response, "tool_calls", []) or []]
+    print(f"[MCP] {agent_key} round {round_count}: tool_calls={calls or 'none'}")
 
     return {
         "messages": [response],
-        "mcp_return_to": "repository_analyst_mcp",
+        "mcp_return_to": return_to,
         "mcp_round_count": round_count + 1,
     }
 
 
+async def planner_mcp_node(state: DevPilotState):
+    return await _mcp_step(
+        state, "planner", "planner_mcp",
+        "You are a research assistant for DevPilot's Planner. Use tools only "
+        "when external repository information or history would materially "
+        "improve the plan. Do not write the plan. Do not modify anything. "
+        "When done, summarize your findings.",
+        f"Task:\n{state['task']}\n\n"
+        f"File inventory:\n{state['file_inventory']}\n\n"
+        f"Repository context:\n"
+        f"{truncate(state['repository_context'], MAX_REPO_CONTEXT_CHARS)}",
+    )
+
+
+async def repository_analyst_mcp_node(state: DevPilotState):
+    return await _mcp_step(
+        state, "repository_analyst", "repository_analyst_mcp",
+        "You are a research assistant for DevPilot's Repository Analyst. Use "
+        "tools only to fill gaps in the repository context. Do not perform the "
+        "analysis yourself. When done, summarize your findings.",
+        f"Task:\n{state['task']}\n\n"
+        f"Plan:\n{state['plan'].model_dump_json()}\n\n"
+        f"File inventory:\n{state['file_inventory']}\n\n"
+        f"Repository context:\n"
+        f"{truncate(state['repository_context'], MAX_REPO_CONTEXT_CHARS)}",
+    )
+
+
+async def coder_mcp_node(state: DevPilotState):
+    return await _mcp_step(
+        state, "coder", "coder_mcp",
+        "You are a diagnostic assistant for DevPilot's Coder. Use the terminal "
+        "diagnostic tool only if you need to understand the environment. Do not "
+        "modify files or write the implementation. When done, summarize findings.",
+        f"Task:\n{state['task']}\n\n"
+        f"Plan:\n{state['plan'].model_dump_json()}\n\n"
+        f"Repository context:\n"
+        f"{truncate(state['repository_context'], MAX_REPO_CONTEXT_CHARS)}",
+    )
+
+
+async def reviewer_mcp_node(state: DevPilotState):
+    return await _mcp_step(
+        state, "reviewer", "reviewer_mcp",
+        "You are a research assistant for DevPilot's Code Reviewer. Use tools "
+        "only if they help judge correctness and safety. Do not modify files "
+        "and do not review the proposal yourself. When done, summarize findings.",
+        f"Task:\n{state['task']}\n\n"
+        f"Plan:\n{state['plan'].model_dump_json()}\n\n"
+        f"Repository analysis:\n{state['repository_analysis'].model_dump_json()}\n\n"
+        f"Code proposal:\n"
+        f"{truncate(state['code_proposal'].model_dump_json(), MAX_PROPOSAL_CHARS)}\n\n"
+        f"Diff:\n{truncate(state.get('diff_result', {}), MAX_DIFF_CHARS)}\n\n"
+        f"Execution failures:\n{extract_failures(state.get('execution_result', {}))}",
+    )
 
 
 async def mcp_tool_executor_node(state: DevPilotState) -> dict:
     tools = await get_mcp_tools()
 
-    allowed_tools_by_agent = {
+    allowed_by_agent = {
         "repository_analyst_mcp": AGENT_MCP_TOOLS["repository_analyst"],
         "planner_mcp": AGENT_MCP_TOOLS["planner"],
         "coder_mcp": AGENT_MCP_TOOLS["coder"],
         "reviewer_mcp": AGENT_MCP_TOOLS["reviewer"],
     }
+    allowed = allowed_by_agent.get(state.get("mcp_return_to"))
+    if not allowed:
+        raise RuntimeError(f"Unknown MCP requesting agent: {state.get('mcp_return_to')}")
 
-    return_to = state.get("mcp_return_to")
-    allowed_tools = allowed_tools_by_agent.get(return_to)
-
-    if not allowed_tools:
-        raise RuntimeError(
-            f"Unknown MCP requesting agent: {return_to}"
-        )
-
-    selected_tools = {
-        tool.name: tool
-        for tool in tools
-        if tool.name in allowed_tools
-    }
-
-    last_message = state["messages"][-1]
-    tool_messages = []
+    selected = {t.name: t for t in tools if t.name in allowed}
     tool_call_count = state.get("mcp_tool_call_count", 0)
     mcp_disabled = state.get("mcp_disabled", False)
+    tool_messages = []
 
-    for tool_call in last_message.tool_calls:
-        tool_name = tool_call["name"]
+    for call in state["messages"][-1].tool_calls:
+        name = call["name"]
 
-        if tool_name not in selected_tools:
-            raise RuntimeError(
-                f"Tool is not permitted: {tool_name}"
-            )
-
-        if mcp_disabled or tool_call_count >= MAX_MCP_TOOL_CALLS:
+        if name not in selected:
+            content = f"Tool '{name}' is not available. Continue without it."
+        elif mcp_disabled or tool_call_count >= MAX_MCP_TOOL_CALLS:
             mcp_disabled = True
-            content = (
-                f"MCP tool execution limit reached "
-                f"({MAX_MCP_TOOL_CALLS}). MCP is now disabled "
-                "for the remainder of this workflow."
-            )
-
+            content = "Tool limit reached. Continue with the information you have."
         else:
             tool_call_count += 1
             if tool_call_count >= MAX_MCP_TOOL_CALLS:
                 mcp_disabled = True
-
             try:
-                result = await selected_tools[tool_name].ainvoke(
-                    tool_call["args"]
-                )
-                content = str(result)
-
+                content = str(await selected[name].ainvoke(call["args"]))
             except Exception as exc:
                 content = f"Tool execution failed: {exc}"
 
         tool_messages.append(
-            ToolMessage(
-                content=content,
-                tool_call_id=tool_call["id"],
-                name=tool_name,
-            )
+            ToolMessage(content=content, tool_call_id=call["id"], name=name)
         )
 
     return {
         "messages": tool_messages,
         "mcp_tool_call_count": tool_call_count,
         "mcp_disabled": mcp_disabled,
-    }
-
-async def planner_mcp_node(state: DevPilotState):
-    """Allow the Planner to research GitHub when needed."""
-
-    round_count = state.get("mcp_round_count", 0)
-
-    messages = [
-        SystemMessage(
-            content=(
-                "You are a repository research assistant for DevPilot's Planner. "
-                "Analyze the coding task and available repository context. "
-                "Use GitHub MCP tools only when external repository information "
-                "or implementation history would materially improve the plan. "
-                "Do not create the implementation plan yourself. "
-                "Do not modify repositories. "
-                "When you have sufficient information, summarize your findings."
-            )
-        ),
-        HumanMessage(
-            content=(
-                f"Task:\n{state['task']}\n\n"
-                f"File inventory:\n{state['file_inventory']}\n\n"
-                f"Repository context:\n"
-                f"{truncate(state['repository_context'], MAX_REPO_CONTEXT_CHARS)}"
-            )
-        ),
-    ]
-
-    history = state.get("messages", [])
-
-    if state.get("mcp_disabled", False) or round_count >= MAX_MCP_ROUNDS:
-        response = await get_llm().ainvoke(messages + history)
-    else:
-        response = await request_mcp_tools(
-            messages + history,
-            allowed_tools=AGENT_MCP_TOOLS["planner"],
-        )
-
-    return {
-        "messages": [response],
-        "mcp_return_to": "planner_mcp",
-        "mcp_round_count": round_count + 1,
-    }
-
-
-
-async def coder_mcp_node(state: DevPilotState):
-    """Allow the Coder to request restricted terminal diagnostics."""
-
-    round_count = state.get("mcp_round_count", 0)
-
-    messages = [
-        SystemMessage(
-            content=(
-                "You are a diagnostic assistant for DevPilot's Coder. "
-                "Analyze the task, implementation plan, and repository context. "
-                "Use permitted Terminal MCP diagnostics only when they are "
-                "needed to understand the development environment. "
-                "Do not modify files or execute arbitrary commands. "
-                "Do not write the implementation. "
-                "When sufficient, summarize relevant diagnostic findings."
-            )
-        ),
-        HumanMessage(
-            content=(
-                f"Task:\n{state['task']}\n\n"
-                f"Plan:\n{state['plan'].model_dump_json()}\n\n"
-                f"Repository context:\n"
-                f"{truncate(state['repository_context'], MAX_REPO_CONTEXT_CHARS)}"
-            )
-        ),
-    ]
-
-    history = state.get("messages", [])
-
-    if state.get("mcp_disabled", False) or round_count >= MAX_MCP_ROUNDS:
-        response = await get_llm().ainvoke(messages + history)
-    else:
-        response = await request_mcp_tools(
-            messages + history,
-            allowed_tools=AGENT_MCP_TOOLS["coder"],
-        )
-
-    return {
-        "messages": [response],
-        "mcp_return_to": "coder_mcp",
-        "mcp_round_count": round_count + 1,
-    }
-
-
-
-
-async def reviewer_mcp_node(state: DevPilotState):
-    """Allow the Reviewer to inspect GitHub and workspace context."""
-
-    round_count = state.get("mcp_round_count", 0)
-
-    messages = [
-        SystemMessage(
-            content=(
-                "You are a research assistant for DevPilot's Code Reviewer. "
-                "Inspect the proposed changes and identify relevant context "
-                "that could help evaluate their correctness and safety. "
-                "Use GitHub MCP tools to inspect existing implementations "
-                "or repository history when useful. Use read-only Terminal "
-                "tools to inspect workspace files and Git status. "
-                "Do not modify files or approve/reject the proposal. "
-                "Do not perform the review yourself. "
-                "When sufficient, summarize relevant findings."
-            )
-        ),
-        HumanMessage(
-            content=(
-                f"Task:\n{state['task']}\n\n"
-                f"Plan:\n{state['plan'].model_dump_json()}\n\n"
-                f"Repository analysis:\n"
-                f"{state['repository_analysis'].model_dump_json()}\n\n"
-                f"Code proposal:\n"
-                f"{truncate(state['code_proposal'].model_dump_json(), MAX_PROPOSAL_CHARS)}\n\n"
-                f"Diff:\n"
-                f"{truncate(state.get('diff_result', {}), MAX_DIFF_CHARS)}\n\n"
-                f"Execution failures:\n"
-                f"{extract_failures(state.get('execution_result', {}))}"
-            )
-        ),
-    ]
-
-    history = state.get("messages", [])
-
-    if history:
-        history = history[-2:]
-
-    if state.get("mcp_disabled", False) or round_count >= MAX_MCP_ROUNDS:
-        response = await get_llm().ainvoke(messages + history)
-    else:
-        response = await request_mcp_tools(
-            messages + history,
-            allowed_tools=AGENT_MCP_TOOLS["reviewer"],
-        )
-
-    return {
-        "messages": [response],
-        "mcp_return_to": "reviewer_mcp",
-        "mcp_round_count": round_count + 1,
     }

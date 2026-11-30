@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     OPENROUTER_API_KEY: SecretStr
     GITHUB_TOKEN: SecretStr
 
+    LLM_PROVIDER: str = "openrouter"   # "groq" or "openrouter"
+
     # Sandbox execution
     SANDBOX_IMAGE: str = "devpilot-sandbox:py312"
     USE_PREBUILT_IMAGE: bool = True

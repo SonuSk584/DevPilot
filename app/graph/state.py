@@ -1,14 +1,12 @@
+from typing import TypedDict, NotRequired, Annotated
 
-from typing import TypedDict, NotRequired
+from langchain_core.messages import AnyMessage
+from langgraph.graph.message import add_messages
 
 from app.schemas.plan import TaskPlan
 from app.schemas.repository import RepositoryAnalysis
 from app.schemas.coding import CodeProposal
 from app.schemas.review import ReviewResult
-from typing import Annotated
-from langchain_core.messages import AnyMessage
-from langgraph.graph.message import add_messages
-
 from app.schemas.retry import RetryAnalysis
 
 
@@ -24,6 +22,7 @@ class DevPilotState(TypedDict):
 
     # Agent outputs
     plan: NotRequired[TaskPlan]
+    plan_obj: NotRequired[TaskPlan]              # NEW: planner_node returns this
     repository_analysis: NotRequired[RepositoryAnalysis]
     code_proposal: NotRequired[CodeProposal]
     review_result: NotRequired[ReviewResult]
@@ -33,7 +32,6 @@ class DevPilotState(TypedDict):
     diff_result: NotRequired[dict]
     execution_result: NotRequired[dict]
     rag_index_result: NotRequired[dict]
-
 
     # Retry management
     revision_count: NotRequired[int]
@@ -55,3 +53,9 @@ class DevPilotState(TypedDict):
     mcp_round_count: NotRequired[int]
     mcp_tool_call_count: NotRequired[int]
     mcp_disabled: NotRequired[bool]
+
+    # NEW: per-agent research findings
+    planner_research: NotRequired[str]
+    analyst_research: NotRequired[str]
+    coder_diagnostics: NotRequired[str]
+    reviewer_research: NotRequired[str]

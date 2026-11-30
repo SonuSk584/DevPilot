@@ -31,6 +31,13 @@ MAX_CODER_ATTEMPT = 3
 # Routers
 # --------------------------------------------------
 
+def route_after_planner(state: DevPilotState):
+    plan = state.get("plan")
+    if plan and plan.task_summary.strip().upper().startswith("BLOCKER:"):
+        print(f"[ROUTER] Planner blocker: {plan.task_summary}")
+        return "end"
+    return "repository_analyst_mcp"
+
 def route_after_reviewer_mcp(state: DevPilotState):
     if state.get("mcp_disabled", False):
         return "reviewer"
@@ -281,7 +288,14 @@ def build_devpilot_graph(checkpointer=None):
     },
     )
 
-    g.add_edge("planner", "repository_analyst_mcp")
+    g.add_conditional_edges(
+        "planner",
+        route_after_planner,
+        {
+            "repository_analyst_mcp": "repository_analyst_mcp",
+            "end": END,
+        },
+    )
 
     g.add_conditional_edges(
         "repository_analyst_mcp",

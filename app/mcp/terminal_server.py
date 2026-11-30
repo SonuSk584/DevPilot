@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from fastmcp import FastMCP
+from typing import Literal
 
 
 mcp = FastMCP("DevPilot Terminal")
@@ -38,14 +39,25 @@ def truncate_output(value: str) -> str:
     return value
 
 
+def _dir_hint(directory: Path) -> str:
+    if not directory.is_dir():
+        return ""
+    names = sorted(p.name for p in directory.iterdir())[:20]
+    return f" Entries in '{directory.name}': {', '.join(names) or 'none'}."
+
+
 @mcp.tool
 def list_directory(path: str = ".") -> str:
-    """List files and directories inside the permitted workspace."""
+    """List files and directories. `path` is relative to the terminal root.
+    Use the project path given in your instructions, e.g.
+    '.devpilot/workspaces/<project>'."""
 
     target = resolve_workspace_path(path)
 
     if not target.is_dir():
-        raise ValueError("The requested path is not a directory.")
+        raise ValueError(
+            f"Not a directory: {path}.{_dir_hint(target.parent)}"
+        )
 
     entries = sorted(target.iterdir(), key=lambda item: item.name)
 
@@ -57,12 +69,17 @@ def list_directory(path: str = ".") -> str:
 
 @mcp.tool
 def read_file(path: str) -> str:
-    """Read a text file inside the permitted workspace."""
+    """Read a UTF-8 text file. `path` is relative to the terminal root and
+    must include the project folder, e.g.
+    '.devpilot/workspaces/<project>/main.py'.
+    If unsure, call list_directory first."""
 
     target = resolve_workspace_path(path)
 
     if not target.is_file():
-        raise ValueError("The requested file does not exist.")
+        raise ValueError(
+            f"File not found: {path}.{_dir_hint(target.parent)}"
+        )
 
     if target.stat().st_size > MAX_FILE_SIZE:
         raise ValueError("File exceeds the maximum permitted size.")
@@ -75,20 +92,18 @@ def read_file(path: str) -> str:
 
 @mcp.tool
 def git_status(path: str = ".") -> str:
-    """Inspect Git status without modifying the repository."""
+    """Show git status (read-only). `path` is relative to the terminal root
+    and should be the project folder, e.g. '.devpilot/workspaces/<project>'."""
 
     target = resolve_workspace_path(path)
 
     if not target.is_dir():
-        raise ValueError("The requested path is not a directory.")
+        raise ValueError(f"Not a directory: {path}.")
 
     result = subprocess.run(
         ["git", "status", "--short", "--branch"],
-        cwd=target,
-        capture_output=True,
-        text=True,
-        timeout=COMMAND_TIMEOUT,
-        check=False,
+        cwd=target, capture_output=True, text=True,
+        timeout=COMMAND_TIMEOUT, check=False,
     )
 
     if result.returncode != 0:
@@ -98,26 +113,18 @@ def git_status(path: str = ".") -> str:
 
 
 @mcp.tool
-def run_diagnostic(check: str) -> str:
-    """Run one of the predefined, read-only diagnostic checks."""
+def run_diagnostic(check: Literal["python_version", "git_version"]) -> str:
+    """Run a read-only diagnostic. Only 'python_version' and
+    'git_version' exist."""
 
     commands = {
         "python_version": [sys.executable, "--version"],
         "git_version": ["git", "--version"],
     }
 
-    if check not in commands:
-        raise ValueError(
-            f"Unsupported diagnostic. Allowed checks: {', '.join(commands)}"
-        )
-
     result = subprocess.run(
-        commands[check],
-        cwd=WORKSPACE_ROOT,
-        capture_output=True,
-        text=True,
-        timeout=COMMAND_TIMEOUT,
-        check=False,
+        commands[check], cwd=WORKSPACE_ROOT, capture_output=True,
+        text=True, timeout=COMMAND_TIMEOUT, check=False,
     )
 
     output = result.stdout + result.stderr

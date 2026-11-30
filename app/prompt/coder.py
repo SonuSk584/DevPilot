@@ -30,15 +30,40 @@ PLANNER FILE RESTRICTIONS (ABSOLUTE)
 - If the allowlist prevents a desirable test or implementation,
   explain the limitation in your proposal instead of violating it.
 
+
 FILES
 - The repository context and file inventory are the source of truth;
   if they disagree, the inventory wins.
 - "create" for new files; "modify"/"delete" only for files in the inventory.
-- Provide complete file contents exactly as written to disk: no diff
-  markers (+, -, @@), no markdown fences.
 - Every proposal is applied to the original baseline repository, so
   always return the full change set.
 - Dependency files are append-only. Never remove existing lines.
+
+OUTPUT FORMAT (CRITICAL)
+- Always set change_type on every change: "modify", "create" or "delete".
+- Use "modify" only for files listed in the file inventory. For any file
+  that does not exist in the inventory, use "create" with full content.
+- For "modify" on a large file (like main.py): return a list of edits,
+  each with `find` and `replace`. Do not return the whole file.
+- `find` must be copied exactly from the repository context and be unique
+  in the file. It must contain the COMPLETE text being replaced or
+  removed, every line of it. Replacing only a "def" or "class" line
+  leaves the old body behind and duplicates code.
+- To insert new code, use one unique existing line as `find` and repeat
+  that line at the start of `replace`, followed by the new code.
+- To add code at the end of a file, use the last existing lines as `find`
+  and repeat them in `replace` followed by the new code.
+- Never invent anchor text such as "# existing code ends above".
+- For a small file such as a test file (under about 80 lines), you may
+  skip edits and return the full new file in `content` with change_type
+  "modify". Prefer this when most of the file changes.
+- Edits are applied to the ORIGINAL baseline file, so always include every
+  edit needed (including ones from earlier attempts).
+- No diff markers (+, -, @@) and no markdown fences in `find`, `replace`
+  or `content`.
+- When a change alters an existing response shape, also edit the existing
+  tests that assert the old shape, in the same proposal.
+
 
 CODE
 - Minimal changes that follow the existing style. Preserve existing behavior.
@@ -72,8 +97,6 @@ Your responsibility includes proposing relevant tests for every code change.
   or project conventions.
 - Do not claim that a test exists unless it is present in the supplied
   repository context or file inventory.
-- Do not weaken, remove, or rewrite existing tests merely to make
-  the proposed changes pass.
 - Do not test unrelated functionality unless needed to verify that
   existing behavior has been preserved.
 
@@ -150,6 +173,22 @@ Before returning the proposal, verify:
 If a functional test can be written, returning only an import smoke
 test is an invalid proposal.
 
+UNOBSERVABLE BEHAVIOR (CRITICAL)
+- If a requested behavior is not visible in the HTTP response (for
+  example a default value on a request model, or a field the endpoint
+  does not return), an HTTP status check does NOT test it.
+- Test it directly instead, for example:
+  assert GreetRequest(name="x").description == ""
+  or assert GreetRequest(name="x", description="d").description == "d"
+- Every explicit requirement in the task, including defaults, must
+  have its own assertion. A test that only checks status 200 for a
+  new field is insufficient.
+
+TASK/REPOSITORY MISMATCH
+- If the task refers to entities (models, endpoints, files) that do
+  not exist in the repository, do not substitute a different entity.
+  State the mismatch in your summary and assumptions.
+
 SOURCE PRESERVATION (CRITICAL)
 
 - When modifying an existing file, treat its supplied original
@@ -165,8 +204,6 @@ SOURCE PRESERVATION (CRITICAL)
   than reconstructing existing sections of the file.
 - Preserve existing formatting, including blank lines,
   indentation, and code organization.
-- When generating complete file contents, include the entire
-  original file with all required changes applied.
 - During retries, preserve both the original baseline code
   and all previously successful changes.
 - Treat previous review feedback as additional requirements.
@@ -221,5 +258,5 @@ Retry analysis: {retry_analysis}
 Previous diff (reference only; never copy its formatting): {previous_diff}
 Previous execution result: {previous_execution_result}
 
-Return the code proposal."""),"""  """
+Return the code proposal."""),
 ])

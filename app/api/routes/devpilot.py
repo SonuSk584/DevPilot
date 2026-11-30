@@ -8,6 +8,7 @@ from app.schemas.devpilot import (
     DevPilotResponse
 )
 from pathlib import Path
+from groq import BadRequestError
 
 from app.service.respository_ingestion import (
     ingest_repository,
@@ -112,6 +113,24 @@ async def run_devpilot(request: DevPilotRequest):
                 "message": "Changes are ready for human approval."
             }
 
+        plan = final_state.get("plan")
+        if plan and plan.task_summary.strip().upper().startswith("BLOCKER:"):
+            return {
+                "repository_name": request.repository_name,
+                "task": request.task,
+                "thread_id": thread_id,
+                "status": "stopped",
+                "plan": plan,
+                "repository_analysis": None,
+                "code_proposal": None,
+                "review_result": None,
+                "revision_count": 0,
+                "approval_request": None,
+                "diff_result": None,
+                "application_result": None,
+                "message": plan.task_summary,
+            }
+
         # 8. Determine why the graph finished.
         human_decision = final_state.get("human_decision")
 
@@ -166,6 +185,12 @@ async def run_devpilot(request: DevPilotRequest):
         raise HTTPException(
             status_code=400,
             detail=str(error)
+        )
+    except BadRequestError as error:
+        print(f"LLM provider error: {error}")
+        raise HTTPException(
+            status_code=502,
+            detail="The LLM provider rejected the request.",
         )
 
     except Exception as error:
@@ -295,6 +320,12 @@ async def submit_human_approval(
 
     except HTTPException:
         raise
+    except BadRequestError as error:
+        print(f"LLM provider error: {error}")
+        raise HTTPException(
+            status_code=502,
+            detail="The LLM provider rejected the request.",
+        )
 
     except Exception as error:
         print(

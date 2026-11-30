@@ -26,3 +26,12 @@ data/
 
 # DevPilot generated workspaces
 .devpilot/
+
+build.log
+*.log
+
+# tests
+tests/
+test_*.py
+*_test.pytest.py
+test.py
