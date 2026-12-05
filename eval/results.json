@@ -1,25 +1,15 @@
 {
   "summary": {
-    "tasks_run": 10,
-    "pr_tasks": 9,
+    "tasks_run": 1,
+    "pr_tasks": 1,
     "reached_pr": 0,
     "median_attempts": null,
-    "blocker_tasks": 1,
+    "blocker_tasks": 0,
     "blocked_correctly": 0,
     "by_difficulty": {
       "easy": {
         "passed": 0,
-        "total": 3,
-        "median_attempts": null
-      },
-      "medium": {
-        "passed": 0,
-        "total": 4,
-        "median_attempts": null
-      },
-      "hard": {
-        "passed": 0,
-        "total": 2,
+        "total": 1,
         "median_attempts": null
       }
     }
@@ -33,107 +23,8 @@
       "success": false,
       "coder_runs": 0,
       "pr_url": null,
-      "detail": "Repository not found, or it is private.",
-      "seconds": 1
-    },
-    {
-      "id": "module-docstring",
-      "difficulty": "easy",
-      "expect": "pr",
-      "outcome": "error",
-      "success": false,
-      "coder_runs": 0,
-      "pr_url": null,
-      "detail": "Repository not found, or it is private.",
-      "seconds": 1
-    },
-    {
-      "id": "add-health",
-      "difficulty": "easy",
-      "expect": "pr",
-      "outcome": "error",
-      "success": false,
-      "coder_runs": 0,
-      "pr_url": null,
-      "detail": "Repository not found, or it is private.",
-      "seconds": 1
-    },
-    {
-      "id": "get-note-by-index",
-      "difficulty": "medium",
-      "expect": "pr",
-      "outcome": "error",
-      "success": false,
-      "coder_runs": 0,
-      "pr_url": null,
-      "detail": "Repository not found, or it is private.",
-      "seconds": 1
-    },
-    {
-      "id": "delete-note",
-      "difficulty": "medium",
-      "expect": "pr",
-      "outcome": "error",
-      "success": false,
-      "coder_runs": 0,
-      "pr_url": null,
-      "detail": "Repository not found, or it is private.",
-      "seconds": 1
-    },
-    {
-      "id": "clear-notes",
-      "difficulty": "medium",
-      "expect": "pr",
-      "outcome": "error",
-      "success": false,
-      "coder_runs": 0,
-      "pr_url": null,
-      "detail": "Repository not found, or it is private.",
-      "seconds": 1
-    },
-    {
-      "id": "search-notes",
-      "difficulty": "medium",
-      "expect": "pr",
-      "outcome": "error",
-      "success": false,
-      "coder_runs": 0,
-      "pr_url": null,
-      "detail": "Repository not found, or it is private.",
-      "seconds": 1
-    },
-    {
-      "id": "pagination",
-      "difficulty": "hard",
-      "expect": "pr",
-      "outcome": "error",
-      "success": false,
-      "coder_runs": 0,
-      "pr_url": null,
-      "detail": "Repository not found, or it is private.",
-      "seconds": 1
-    },
-    {
-      "id": "note-ids",
-      "difficulty": "hard",
-      "expect": "pr",
-      "outcome": "error",
-      "success": false,
-      "coder_runs": 0,
-      "pr_url": null,
-      "detail": "Repository not found, or it is private.",
-      "seconds": 1
-    },
-    {
-      "id": "blocker-missing-module",
-      "difficulty": "blocker",
-      "expect": "blocker",
-      "outcome": "error",
-      "success": false,
-      "coder_runs": 0,
-      "pr_url": null,
-      "detail": "Repository not found, or it is private.",
-      "seconds": 1
+      "detail": "DevPilot execution failed. Check the server log.",
+      "seconds": 162
     }
   ]
 }

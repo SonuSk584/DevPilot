@@ -27,9 +27,6 @@
   <a href="docs/ARCHITECTURE.md">Deep dive</a>
 </p>
 
-<p align="center">
-  <img src="docs/images/demo.gif" alt="DevPilot demo" width="90%" />
-</p>
 
 ---
 
@@ -178,7 +175,6 @@ sequenceDiagram
     API-->>UI: Pull request link
 ```
 
-More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## How a build works
 
@@ -451,7 +447,7 @@ For production, use a small VM with a persistent volume, HTTPS, a single uvicorn
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. If you use an AI coding agent, point it at [AGENTS.md](AGENTS.md).
+Contributions are welcome. If you use an AI coding agent, point it at [AGENTS.md](AGENTS.md).
 
 ## License
 
