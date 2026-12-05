@@ -81,17 +81,6 @@
 </tr>
 </table>
 
-## Screenshots
-
-> Add your own captures to `docs/images/` using these file names.
-
-| Sign in | Build in progress | Approval |
-|---|---|---|
-| ![Sign in](docs/images/login.png) | ![Build](docs/images/build.png) | ![Approval](docs/images/approval.png) |
-
-| Chat with a repo | Pull request opened by DevPilot |
-|---|---|
-| ![Chat](docs/images/chat.png) | ![Pull request](docs/images/pull-request.png) |
 
 ## Architecture
 
