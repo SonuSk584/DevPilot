@@ -1,0 +1,30 @@
+{
+  "summary": {
+    "tasks_run": 1,
+    "pr_tasks": 1,
+    "reached_pr": 1,
+    "median_attempts": 1,
+    "blocker_tasks": 0,
+    "blocked_correctly": 0,
+    "by_difficulty": {
+      "easy": {
+        "passed": 1,
+        "total": 1,
+        "median_attempts": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "readme-usage",
+      "difficulty": "easy",
+      "expect": "pr",
+      "outcome": "pr_opened",
+      "success": true,
+      "coder_runs": 1,
+      "pr_url": "https://github.com/SonuSk584/devpilot-demo/pull/2",
+      "detail": "Pull request opened.",
+      "seconds": 247
+    }
+  ]
+}

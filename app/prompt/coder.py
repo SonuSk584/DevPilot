@@ -64,6 +64,12 @@ OUTPUT FORMAT (CRITICAL)
 - When a change alters an existing response shape, also edit the existing
   tests that assert the old shape, in the same proposal.
 
+- Keep each `find` to ONE short, distinctive line copied verbatim (for
+  example `NOTES: list[Note] = []`). Never include blank lines or
+  multi-line blocks in `find`, because whitespace often differs.
+- To add a new function at the end of a file, use the last function's
+  `return` line as `find`.
+
 
 CODE
 - Minimal changes that follow the existing style. Preserve existing behavior.

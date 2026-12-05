@@ -4,7 +4,7 @@ import shlex
 from pathlib import Path
 from app.core.config import settings
 from app.service.dependency_manager import install_project_dependencies
-from langchain_core.messages import SystemMessage, HumanMessage
+from groq import APIError
 
 from app.graph.state import DevPilotState
 from app.service.patch_engine import apply_code_proposal
@@ -388,13 +388,27 @@ async def coder_node(state: DevPilotState):
             result = expand_edits(raw, state["workspace_path"])
         except ValueError as exc:
             print(f"[CODER] Edit anchor problem: {exc}")
-            retry_inputs = {
-                **coder_inputs,
-                "task": coder_inputs["task"]
-                + f"\n\nYour previous edits failed: {exc}",
-            }
-            raw = await coder.ainvoke(retry_inputs)
-            result = expand_edits(raw, state["workspace_path"])
+            last = exc
+            result = None
+            for attempt in range(2):
+                hint = (
+                    f"\n\nYour previous edits failed: {last}\n"
+                    "Copy each `find` EXACTLY, character for character, from the "
+                    "repository code above. "
+                )
+                if attempt == 1:
+                    hint += (
+                        "If you cannot, return the COMPLETE new file in `content` "
+                        "for each modified file and leave `edits` empty."
+                    )
+                raw = await coder.ainvoke({**coder_inputs, "task": coder_inputs["task"] + hint})
+                try:
+                    result = expand_edits(raw, state["workspace_path"])
+                    break
+                except ValueError as exc2:
+                    last = exc2
+            if result is None:
+                raise last
 
         print("[DIAGNOSTIC] Coder invocation completed.")
         print(
@@ -458,7 +472,8 @@ async def reviewer_node(state: DevPilotState):
 
         "execution_result": extract_failures(
             state.get("execution_result", {})
-        )
+        ),
+        "human_feedback": truncate(state.get("human_feedback") or "None", 800),
     })
 
     # Execution results are intentionally NOT embedded here anymore.

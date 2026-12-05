@@ -16,6 +16,12 @@ class Settings(BaseSettings):
     SANDBOX_IMAGE: str = "devpilot-sandbox:py312"
     USE_PREBUILT_IMAGE: bool = True
 
+    SESSION_KEY: SecretStr = SecretStr("")
+
+    GITHUB_CLIENT_ID: str = ""
+    GITHUB_CLIENT_SECRET: SecretStr = SecretStr("")
+    FRONTEND_URL: str = "http://localhost:5173"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

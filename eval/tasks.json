@@ -1,0 +1,62 @@
+[
+  {
+    "id": "readme-usage",
+    "difficulty": "easy",
+    "task": "Expand readme.md with a Usage section that shows how to start the server with uvicorn main:app --reload and lists the available endpoints (GET /, POST /api/notes, GET /api/notes, GET /api/notes/count).",
+    "expect": "pr"
+  },
+  {
+    "id": "module-docstring",
+    "difficulty": "easy",
+    "task": "Add a one-line module docstring at the top of main.py describing the app.",
+    "expect": "pr"
+  },
+  {
+    "id": "add-health",
+    "difficulty": "easy",
+    "task": "Add a GET /health endpoint to main.py that returns {\"status\": \"ok\"}, with a docstring like the other endpoints.",
+    "expect": "pr"
+  },
+  {
+    "id": "get-note-by-index",
+    "difficulty": "medium",
+    "task": "Add GET /api/notes/{index} that returns the note at that position in NOTES, or a 404 with detail \"Note not found\" if the index does not exist. Add tests in test_notes.py for both the found and not-found cases.",
+    "expect": "pr"
+  },
+  {
+    "id": "delete-note",
+    "difficulty": "medium",
+    "task": "Add DELETE /api/notes/{index} that removes the note at that position and returns the removed note, or a 404 with detail \"Note not found\". Add tests in test_notes.py for success and for a missing index.",
+    "expect": "pr"
+  },
+  {
+    "id": "clear-notes",
+    "difficulty": "medium",
+    "task": "Add DELETE /api/notes that removes all notes and returns {\"deleted\": <number removed>}. Add a test in test_notes.py that creates two notes, clears them, and checks the response and that the list is empty afterwards.",
+    "expect": "pr"
+  },
+  {
+    "id": "search-notes",
+    "difficulty": "medium",
+    "task": "Add GET /api/notes/search with a required query parameter q that returns the notes whose title or body contains q, case-insensitive. Add tests in test_notes.py for a title match, a body match and no match.",
+    "expect": "pr"
+  },
+  {
+    "id": "pagination",
+    "difficulty": "hard",
+    "task": "Add limit and offset query parameters to GET /api/notes (defaults: limit 50, offset 0). limit must be between 1 and 100, otherwise FastAPI should return 422. Also return the total number of stored notes in an X-Total-Count response header. Add tests in test_notes.py for pagination, the header and an invalid limit, and keep the existing tests passing.",
+    "expect": "pr"
+  },
+  {
+    "id": "note-ids",
+    "difficulty": "hard",
+    "task": "Give every note an auto-incrementing integer id assigned when it is created (starting at 1). Include id in the response of POST /api/notes and in each item of GET /api/notes. The tests must reset the id counter between tests. Update the existing tests in test_notes.py whose exact JSON comparisons break, and add a test that checks two created notes get ids 1 and 2.",
+    "expect": "pr"
+  },
+  {
+    "id": "blocker-missing-module",
+    "difficulty": "blocker",
+    "task": "Update the PaymentGateway class in payments/gateway.py to retry failed charges three times.",
+    "expect": "blocker"
+  }
+]

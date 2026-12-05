@@ -227,6 +227,10 @@ HUMAN FEEDBACK INTERPRETATION:
 9. Set decision to "retry" when the requested change requires implementation work.
 10. Set should_retry to True only when the requested change is concrete, feasible, and consistent with the original task and constraints.
 
+11. - Human feedback is authoritative. Never plan to remove or undo anything
+  the human feedback asked for, even if the reviewer calls it out of scope.
+  If the reviewer objects to it, ignore that objection.
+
 
 
 USER CONSTRAINT VALIDATION:

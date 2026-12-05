@@ -3,11 +3,14 @@ import json
 import time
 import uuid
 from pathlib import Path
+from groq import APIError
 
 from fastapi import APIRouter
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import StreamingResponse
 from langgraph.types import Command
+from fastapi import APIRouter, Depends
+from app.api.routes.auth import current_user
 
 from app.core.checkpoint import get_checkpointer
 from app.graph.workflow import build_devpilot_graph
@@ -117,7 +120,7 @@ def token_parts(chunk):
     return parts
 
 
-async def run_stream(graph_input, thread_id: str):
+async def run_stream(graph_input, thread_id: str, post=None):
     config = {"configurable": {"thread_id": thread_id}}
     buf: dict[tuple, str] = {}
     last_flush = time.monotonic()
@@ -134,11 +137,11 @@ async def run_stream(graph_input, thread_id: str):
             await checkpointer.setup()
             graph = build_devpilot_graph(checkpointer=checkpointer)
 
-            async for mode, payload in graph.astream(
+            async for mode, chunk_payload in graph.astream(
                 graph_input, config=config, stream_mode=["updates", "messages"]
             ):
                 if mode == "messages":
-                    chunk, meta = payload
+                    chunk, meta = chunk_payload
                     node = meta.get("langgraph_node", "")
                     for kind, text in token_parts(chunk):
                         buf[(node, kind)] = buf.get((node, kind), "") + text
@@ -148,21 +151,23 @@ async def run_stream(graph_input, thread_id: str):
                 else:
                     for ev in flush():
                         yield ev
-                    for node, update in payload.items():
+                    for node, update in chunk_payload.items():
                         if node != "__interrupt__":
                             yield sse("stage", {"node": node, "detail": describe(node, update)})
 
             for ev in flush():
                 yield ev
             snap = await graph.aget_state(config)
-            yield sse("result", final_payload(snap, thread_id))
+            result = final_payload(snap, thread_id)
+            if post:
+                result = await post(snap, result)
+            yield sse("result", result)
     except Exception as exc:
         print(f"Stream failed: {type(exc).__name__}: {exc}")
         yield sse("error", {"detail": error_detail(exc)})
 
-
 @router.post("/run-devpilot/stream")
-async def run_devpilot_stream(request: DevPilotRequest):
+async def run_devpilot_stream(request: DevPilotRequest, user: dict = Depends(current_user)):
     async def gen():
         thread_id = uuid.uuid4().hex
         yield sse("stage", {"node": "setup", "detail": "preparing an isolated workspace"})
@@ -193,7 +198,7 @@ async def run_devpilot_stream(request: DevPilotRequest):
 
 
 @router.post("/run-devpilot/{thread_id}/approval/stream")
-async def approval_stream(thread_id: str, request: HumanApprovalRequest):
+async def approval_stream(thread_id: str, request: HumanApprovalRequest, user: dict = Depends(current_user)):
     resume = Command(resume={
         "decision": request.decision,
         "feedback": request.feedback.strip(),

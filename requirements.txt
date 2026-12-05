@@ -11,3 +11,5 @@ chromadb
 rank-bm25
 langchain[mcp]
 langsmith
+httpx
+cryptography

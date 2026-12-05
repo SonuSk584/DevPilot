@@ -31,7 +31,12 @@ build.log
 *.log
 
 # tests
-tests/
-test_*.py
-*_test.pytest.py
-test.py
+/test.py
+/test_*.py
+# local databases
+*.db
+*.db-*
+
+# local databases
+*.db
+*.db-*

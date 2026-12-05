@@ -59,3 +59,5 @@ class DevPilotState(TypedDict):
     analyst_research: NotRequired[str]
     coder_diagnostics: NotRequired[str]
     reviewer_research: NotRequired[str]
+
+    repo_url: NotRequired[str]

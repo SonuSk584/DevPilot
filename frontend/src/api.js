@@ -1,9 +1,10 @@
-const API = import.meta.env.VITE_API ?? "http://localhost:8000/api/v1";
+export const API = import.meta.env.VITE_API ?? "http://localhost:8000/api/v1";
 
 // POST + read a server-sent-event stream (EventSource can't POST).
 export async function streamRun(path, body, onEvent) {
   const res = await fetch(`${API}${path}`, {
     method: "POST",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -12,7 +13,9 @@ export async function streamRun(path, body, onEvent) {
     let detail = `Request failed (${res.status})`;
     try {
       detail = (await res.json()).detail ?? detail;
-    } catch {}
+    } catch {
+      /* response had no JSON body; keep the default message */
+    }
     throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
   }
 
@@ -32,4 +35,29 @@ export async function streamRun(path, body, onEvent) {
       if (event && data) onEvent(event, JSON.parse(data));
     }
   }
+}
+
+export async function getJson(path) {
+  const res = await fetch(`${API}${path}`, { credentials: "include" });
+  if (!res.ok) throw new Error(`Request failed (${res.status})`);
+  return res.json();
+}
+
+export async function sendJson(method, path, body) {
+  const res = await fetch(`${API}${path}`, {
+    method,
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    let detail = `Request failed (${res.status})`;
+    try {
+      detail = (await res.json()).detail ?? detail;
+    } catch {
+      /* response had no JSON body; keep the default message */
+    }
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+  }
+  return res.json();
 }

@@ -1,12 +1,20 @@
 
-from fastembed import TextEmbedding
+import os
+from pathlib import Path
 
+from fastembed import TextEmbedding
 
 MODEL_NAME = "jinaai/jina-embeddings-v2-base-code"
 
+CACHE_DIR = Path(
+    os.getenv("FASTEMBED_CACHE_PATH", Path.home() / ".cache" / "devpilot-models" / "fastembed")
+)
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
 # Load the model once and reuse it.
 embedding_model = TextEmbedding(
-    model_name=MODEL_NAME
+    model_name=MODEL_NAME,
+    cache_dir=str(CACHE_DIR),
 )
 
 

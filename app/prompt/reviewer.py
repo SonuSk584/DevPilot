@@ -64,6 +64,13 @@ Approve only when:
 - The actual diff contains no unacceptable changes.
 - Verification is sufficient for the nature of the task.
 
+HUMAN CHANGE REQUESTS (HIGHEST PRIORITY)
+- If "Human change requests" is not "None", those requests are mandatory
+  requirements and extend the original task.
+- Never flag a change as out of scope or unrequested when it implements a
+  human change request. Never require its removal.
+- Reject if a human change request is missing or incomplete.
+
 Do not reject correct work merely because optional tests were not
 requested or because an environment limitation prevented additional
 verification. Explain any remaining risks or limitations.
@@ -76,6 +83,9 @@ reviewer_prompt = ChatPromptTemplate.from_messages([
     ("system", REVIEWER_SYSTEM_PROMPT),
     ("human", """Original User Task:
 {task}
+
+Human change requests (mandatory, extend the original task):
+{human_feedback}
 
 Planner Execution Plan:
 {plan}

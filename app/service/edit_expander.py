@@ -45,11 +45,9 @@ def expand_edits(output: CoderOutput, workspace: str) -> CodeProposal:
                     count = text.count(edit.find) if edit.find else 0
                     if count != 1:
                         raise ValueError(
-                            f"{fe.file_path}: edit {i} 'find' text matched {count} "
-                            "times (must be exactly 1). Copy the anchor text "
-                            "exactly from the repository context; never invent "
-                            "anchors such as comments that are not in the file."
-                        )
+                            f"{fe.file_path}: edit {i} 'find' text matched {count} times (must be exactly 1). "
+                            f"Current file starts with:\n{base[:1500]}"
+                                        )
                     text = text.replace(edit.find, edit.replace, 1)
                 content = text
             elif fe.content:
