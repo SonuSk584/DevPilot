@@ -1,0 +1,151 @@
+{
+  "summary": {
+    "tasks_total": 10,
+    "tasks_evaluated": 10,
+    "not_evaluated": 0,
+    "pr_tasks": 9,
+    "reached_pr": 8,
+    "median_attempts": 1.0,
+    "blocker_tasks": 1,
+    "blocked_correctly": 1,
+    "by_difficulty": {
+      "easy": {
+        "passed": 3,
+        "total": 3,
+        "median_attempts": 1
+      },
+      "medium": {
+        "passed": 4,
+        "total": 4,
+        "median_attempts": 1.0
+      },
+      "hard": {
+        "passed": 1,
+        "total": 2,
+        "median_attempts": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "readme-usage",
+      "difficulty": "easy",
+      "expect": "pr",
+      "outcome": "pr_opened",
+      "success": true,
+      "coder_runs": 1,
+      "pr_url": null,
+      "detail": "Recovered from eval/run.log; PR URL was not recorded.",
+      "seconds": 194,
+      "finished": null
+    },
+    {
+      "id": "module-docstring",
+      "difficulty": "easy",
+      "expect": "pr",
+      "outcome": "pr_opened",
+      "success": true,
+      "coder_runs": 1,
+      "pr_url": null,
+      "detail": "Recovered from eval/run.log; PR URL was not recorded.",
+      "seconds": 106,
+      "finished": null
+    },
+    {
+      "id": "add-health",
+      "difficulty": "easy",
+      "expect": "pr",
+      "outcome": "pr_opened",
+      "success": true,
+      "coder_runs": 1,
+      "pr_url": null,
+      "detail": "Recovered from eval/run.log; PR URL was not recorded.",
+      "seconds": 138,
+      "finished": null
+    },
+    {
+      "id": "get-note-by-index",
+      "difficulty": "medium",
+      "expect": "pr",
+      "outcome": "pr_opened",
+      "success": true,
+      "coder_runs": 1,
+      "pr_url": "https://github.com/SonuSk584/devpilot-demo/pull/8",
+      "detail": "Pull request opened.",
+      "seconds": 157,
+      "finished": "2026-12-06T03:08:36+00:00"
+    },
+    {
+      "id": "delete-note",
+      "difficulty": "medium",
+      "expect": "pr",
+      "outcome": "pr_opened",
+      "success": true,
+      "coder_runs": 1,
+      "pr_url": "https://github.com/SonuSk584/devpilot-demo/pull/9",
+      "detail": "Pull request opened.",
+      "seconds": 148,
+      "finished": "2026-12-06T03:11:49+00:00"
+    },
+    {
+      "id": "clear-notes",
+      "difficulty": "medium",
+      "expect": "pr",
+      "outcome": "pr_opened",
+      "success": true,
+      "coder_runs": 1,
+      "pr_url": "https://github.com/SonuSk584/devpilot-demo/pull/10",
+      "detail": "Pull request opened.",
+      "seconds": 142,
+      "finished": "2026-12-06T03:14:56+00:00"
+    },
+    {
+      "id": "search-notes",
+      "difficulty": "medium",
+      "expect": "pr",
+      "outcome": "pr_opened",
+      "success": true,
+      "coder_runs": 1,
+      "pr_url": "https://github.com/SonuSk584/devpilot-demo/pull/11",
+      "detail": "Pull request opened.",
+      "seconds": 160,
+      "finished": "2026-12-06T03:21:10+00:00"
+    },
+    {
+      "id": "pagination",
+      "difficulty": "hard",
+      "expect": "pr",
+      "outcome": "pr_opened",
+      "success": true,
+      "coder_runs": 1,
+      "pr_url": "https://github.com/SonuSk584/devpilot-demo/pull/12",
+      "detail": "Pull request opened.",
+      "seconds": 200,
+      "finished": "2026-12-06T03:25:14+00:00"
+    },
+    {
+      "id": "note-ids",
+      "difficulty": "hard",
+      "expect": "pr",
+      "outcome": "error",
+      "success": false,
+      "coder_runs": 0,
+      "pr_url": null,
+      "detail": "DevPilot execution failed. Check the server log.",
+      "seconds": 20,
+      "finished": "2026-12-06T03:26:19+00:00"
+    },
+    {
+      "id": "blocker-missing-module",
+      "difficulty": "blocker",
+      "expect": "blocker",
+      "outcome": "blocked",
+      "success": true,
+      "coder_runs": 0,
+      "pr_url": null,
+      "detail": "BLOCKER: The repository does not contain a payments/gateway.py file or a PaymentGateway class, so the requested update cannot be applied.",
+      "seconds": 52,
+      "finished": "2026-12-06T03:27:56+00:00"
+    }
+  ]
+}

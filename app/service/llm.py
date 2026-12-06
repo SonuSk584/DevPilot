@@ -14,6 +14,12 @@ from app.schemas.review import ReviewResult
 from app.schemas.retry import RetryAnalysis
 
 
+from langchain_openai import ChatOpenAI
+from app.core.config import settings
+
+
+
+
 def get_llm(max_tokens: int | None = None, reasoning_effort: str | None = None):
     kwargs = {}
     if max_tokens:

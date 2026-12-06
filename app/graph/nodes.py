@@ -82,7 +82,17 @@ def _workspace_hint(state) -> str | None:
     except (KeyError, ValueError):
         return None
 
-
+def _keep_previous_note(previous) -> str:
+    if not previous:
+        return ""
+    files = ", ".join(c.file_path for c in previous.changes)
+    return (
+        "\n\nIMPORTANT: Your edits are applied to the ORIGINAL repository files, "
+        "not to your previous attempt. Your previous attempt changed: "
+        f"{files}. Output ALL of those changes again (every endpoint, function, "
+        "import and test from the previous attempt) plus the fix described above. "
+        "Returning only the fix drops the earlier work."
+    )
 
 def truncate(value, max_chars: int = 2000, tail_bias: float = 0.5) -> str:
     """
@@ -331,7 +341,15 @@ async def coder_node(state: DevPilotState):
     if research:
         combined_context += f"\n\nENVIRONMENT DIAGNOSTICS:\n{research}"
 
-    
+
+
+        # On an automated retry, guard against losing earlier work. After a human
+    # change request, skip the guards so intentional removals are allowed.
+    previous = (
+        state.get("code_proposal")
+        if state.get("revision_count", 0) > 0 and not state.get("human_feedback")
+        else None
+    )
     coder_inputs = {
         "task": state["task"],
         "execution_plan": state["plan"].model_dump_json(),
@@ -360,6 +378,7 @@ async def coder_node(state: DevPilotState):
         ),
         "retry_analysis": (
             truncate(state["retry_analysis"].model_dump_json(), 2000)
+            + _keep_previous_note(previous)
             if state.get("retry_analysis")
             else "No retry analysis available. This is the initial attempt."
         ),
@@ -385,14 +404,15 @@ async def coder_node(state: DevPilotState):
             raw = await coder.ainvoke(compact_inputs)
 
         try:
-            result = expand_edits(raw, state["workspace_path"])
+            result = expand_edits(raw, state["workspace_path"], previous=previous)
         except ValueError as exc:
             print(f"[CODER] Edit anchor problem: {exc}")
             last = exc
             result = None
             for attempt in range(2):
                 hint = (
-                    f"\n\nYour previous edits failed: {last}\n"
+                    f"\n\nYour previous edits were rejected: {last}\n"
+                    "Fix exactly that problem and keep every other change. "
                     "Copy each `find` EXACTLY, character for character, from the "
                     "repository code above. "
                 )
@@ -403,7 +423,7 @@ async def coder_node(state: DevPilotState):
                     )
                 raw = await coder.ainvoke({**coder_inputs, "task": coder_inputs["task"] + hint})
                 try:
-                    result = expand_edits(raw, state["workspace_path"])
+                    result = expand_edits(raw, state["workspace_path"], previous=previous)
                     break
                 except ValueError as exc2:
                     last = exc2

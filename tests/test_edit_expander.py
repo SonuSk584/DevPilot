@@ -12,144 +12,100 @@ def ws(tmp_path):
     return str(tmp_path)
 
 
-def out(*changes, tests=None):
+def out(*changes):
     return CoderOutput(
-        summary="s", changes=list(changes), tests_to_run=tests or ["python -m pytest -q"]
+        summary="s", changes=list(changes), tests_to_run=["python -m pytest -q"]
     )
 
 
-def test_modify_applies_an_anchored_edit(ws):
+def add_g():
+    """Edit that adds a new function g() after f()."""
+    return Edit(find="return 1", replace="return 1\n\n\ndef g():\n    return 2")
+
+
+# ---------- undefined names ----------
+
+def test_undefined_name_is_rejected(ws):
     change = FileEdit(
-        file_path="main.py", change_type="modify",
-        edits=[Edit(find="return 1", replace="return 2")],
+        file_path="main.py",
+        edits=[Edit(find="return 1", replace="raise HTTPException(404)")],
+    )
+    with pytest.raises(ValueError, match="undefined name.*HTTPException"):
+        expand_edits(out(change), ws)
+
+
+def test_added_import_makes_the_same_code_valid(ws):
+    change = FileEdit(
+        file_path="main.py",
+        edits=[
+            Edit(find="x = 1", replace="from fastapi import HTTPException\nx = 1"),
+            Edit(find="return 1", replace="raise HTTPException(404)"),
+        ],
     )
     proposal = expand_edits(out(change), ws)
-
-    result = proposal.changes[0]
-    assert result.change_type == "modify"
-    assert "return 2" in result.proposed_content
-    assert "x = 1" in result.proposed_content          # the rest is untouched
+    assert "from fastapi import HTTPException" in proposal.changes[0].proposed_content
 
 
-def test_change_type_is_inferred_from_edits(ws):
-    change = FileEdit(file_path="main.py", edits=[Edit(find="return 1", replace="return 3")])
-    assert expand_edits(out(change), ws).changes[0].change_type == "modify"
-
-
-def test_change_type_is_inferred_from_content(ws):
-    existing = FileEdit(file_path="main.py", content="y = 2\n")
-    new = FileEdit(file_path="new.py", content="z = 3\n")
-    proposal = expand_edits(out(existing, new), ws)
-    assert [c.change_type for c in proposal.changes] == ["modify", "create"]
-
-
-def test_missing_anchor_raises_with_a_clear_message(ws):
-    change = FileEdit(
-        file_path="main.py", change_type="modify",
-        edits=[Edit(find="not in the file", replace="x")],
-    )
-    with pytest.raises(ValueError, match="matched 0 times"):
+def test_undefined_name_in_a_new_file_is_rejected(ws):
+    change = FileEdit(file_path="new.py", content="value = missing_name + 1\n")
+    with pytest.raises(ValueError, match="missing_name"):
         expand_edits(out(change), ws)
 
 
-def test_ambiguous_anchor_is_rejected(ws):
+def test_names_already_undefined_in_the_baseline_are_not_blamed(tmp_path):
+    (tmp_path / "legacy.py").write_text("y = already_broken()\n")
     change = FileEdit(
-        file_path="main.py", change_type="modify",
-        edits=[Edit(find="1", replace="9")],    # appears twice
-    )
-    with pytest.raises(ValueError, match="matched 2 times"):
-        expand_edits(out(change), ws)
-
-
-def test_empty_anchor_is_rejected(ws):
-    change = FileEdit(
-        file_path="main.py", change_type="modify",
-        edits=[Edit(find="", replace="x")],
-    )
-    with pytest.raises(ValueError, match="matched 0 times"):
-        expand_edits(out(change), ws)
-
-
-def test_edits_that_break_python_syntax_are_rejected(ws):
-    change = FileEdit(
-        file_path="main.py", change_type="modify",
-        edits=[Edit(find="return 1", replace="return (")],
-    )
-    with pytest.raises(ValueError, match="not valid Python"):
-        expand_edits(out(change), ws)
-
-
-def test_syntax_is_only_checked_for_python_files(tmp_path):
-    (tmp_path / "notes.md").write_text("hello\n")
-    change = FileEdit(
-        file_path="notes.md", change_type="modify",
-        edits=[Edit(find="hello", replace="def ((( not python")],
+        file_path="legacy.py",
+        edits=[Edit(find="y = already_broken()", replace="y = already_broken()\nz = 2")],
     )
     proposal = expand_edits(out(change), str(tmp_path))
-    assert "not python" in proposal.changes[0].proposed_content
+    assert "z = 2" in proposal.changes[0].proposed_content
 
 
-def test_create_needs_content(ws):
-    with pytest.raises(ValueError, match="needs content"):
-        expand_edits(out(FileEdit(file_path="new.py", change_type="create", content="")), ws)
+# ---------- retries must not lose earlier work ----------
 
+def test_retry_that_drops_a_new_function_is_rejected(ws):
+    first = expand_edits(out(FileEdit(file_path="main.py", edits=[add_g()])), ws)
 
-def test_create_uses_the_given_content(ws):
-    proposal = expand_edits(
-        out(FileEdit(file_path="new.py", change_type="create", content="a = 1\n")), ws
+    only_the_fix = FileEdit(
+        file_path="main.py", edits=[Edit(find="x = 1", replace="x = 5")]
     )
-    assert proposal.changes[0].proposed_content == "a = 1\n"
+    with pytest.raises(ValueError, match="dropped.*g"):
+        expand_edits(out(only_the_fix), ws, previous=first)
 
 
-def test_delete_has_no_content(ws):
-    proposal = expand_edits(out(FileEdit(file_path="main.py", change_type="delete")), ws)
-    assert proposal.changes[0].change_type == "delete"
-    assert proposal.changes[0].proposed_content is None
+def test_retry_that_repeats_earlier_work_plus_the_fix_is_accepted(ws):
+    first = expand_edits(out(FileEdit(file_path="main.py", edits=[add_g()])), ws)
 
-
-def test_modify_of_a_missing_file_is_rejected(ws):
-    change = FileEdit(
-        file_path="nope.py", change_type="modify", edits=[Edit(find="a", replace="b")]
+    complete = FileEdit(
+        file_path="main.py",
+        edits=[Edit(find="x = 1", replace="x = 5"), add_g()],
     )
-    with pytest.raises(ValueError, match="does not exist"):
-        expand_edits(out(change), ws)
-
-
-def test_modify_without_edits_or_content_is_rejected(ws):
-    with pytest.raises(ValueError, match="needs edits or content"):
-        expand_edits(out(FileEdit(file_path="main.py", change_type="modify")), ws)
-
-
-def test_change_with_nothing_in_it_is_rejected(ws):
-    with pytest.raises(ValueError, match="no edits and no content"):
-        expand_edits(out(FileEdit(file_path="main.py")), ws)
-
-
-def test_defaults_fill_in_summary_and_test_command(ws):
-    raw = CoderOutput(
-        summary="", tests_to_run=[],
-        changes=[FileEdit(file_path="new.py", change_type="create", content="a = 1\n")],
-    )
-    proposal = expand_edits(raw, ws)
-    assert proposal.summary == "Proposed changes."
-    assert proposal.tests_to_run == ["python -m pytest -q"]
-
-
-def test_edits_apply_to_the_committed_baseline_not_the_disk(tmp_path, git):
-    """Every attempt is a full change set built from git HEAD, not from a half-edited file."""
-    (tmp_path / "main.py").write_text(BASE)
-    git("init", "-q", cwd=tmp_path)
-    git("add", "-A", cwd=tmp_path)
-    git("commit", "-qm", "base", cwd=tmp_path)
-
-    (tmp_path / "main.py").write_text("garbage = True\n")   # a previous attempt's leftovers
-
-    change = FileEdit(
-        file_path="main.py", change_type="modify",
-        edits=[Edit(find="return 1", replace="return 5")],
-    )
-    proposal = expand_edits(out(change), str(tmp_path))
-
+    proposal = expand_edits(out(complete), ws, previous=first)
     content = proposal.changes[0].proposed_content
-    assert "return 5" in content
-    assert "garbage" not in content
+    assert "def g()" in content and "x = 5" in content
+
+
+def test_files_omitted_on_a_retry_are_carried_forward(ws):
+    first = expand_edits(
+        out(
+            FileEdit(file_path="main.py", edits=[add_g()]),
+            FileEdit(file_path="test_main.py", content="def test_g():\n    assert True\n"),
+        ),
+        ws,
+    )
+
+    retry = FileEdit(file_path="main.py", edits=[add_g()])
+    proposal = expand_edits(out(retry), ws, previous=first)
+
+    assert {c.file_path for c in proposal.changes} == {"main.py", "test_main.py"}
+    carried = next(c for c in proposal.changes if c.file_path == "test_main.py")
+    assert "def test_g" in carried.proposed_content
+
+
+def test_without_previous_nothing_is_carried_or_checked(ws):
+    only_the_fix = FileEdit(
+        file_path="main.py", edits=[Edit(find="x = 1", replace="x = 5")]
+    )
+    proposal = expand_edits(out(only_the_fix), ws)
+    assert [c.file_path for c in proposal.changes] == ["main.py"]

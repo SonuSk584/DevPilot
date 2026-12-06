@@ -24,7 +24,6 @@
   <a href="#evaluation">Evaluation</a> ·
   <a href="#security-model">Security</a> ·
   <a href="AGENTS.md">AGENTS.md</a> ·
-  <a href="docs/ARCHITECTURE.md">Deep dive</a>
 </p>
 
 
@@ -415,13 +414,12 @@ Results are written to `eval/RESULTS.md` and `eval/results.json`. The runner pau
 - **Untrusted code runs in Docker,** never on the host.
 - **Per-user ownership checks** on runs and chats.
 
-See [SECURITY.md](SECURITY.md) for reporting and the production hardening checklist.
 
 ## Deployment
 
 DevPilot is built to run on your own machine. It needs a Docker daemon, a persistent disk, roughly 4 GB of RAM for the embedding model and long-lived streaming connections, which most free hosting tiers do not provide. For demos, serve it locally and share it through a temporary tunnel.
 
-For production, use a small VM with a persistent volume, HTTPS, a single uvicorn worker and an allow-list of GitHub users. At larger scale, move to Postgres, run builds as background jobs and isolate test execution. The hardening checklist is in [SECURITY.md](SECURITY.md).
+For production, use a small VM with a persistent volume, HTTPS, a single uvicorn worker and an allow-list of GitHub users. At larger scale, move to Postgres, run builds as background jobs and isolate test execution.
 
 ## Known limitations
 

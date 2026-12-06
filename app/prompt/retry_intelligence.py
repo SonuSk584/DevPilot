@@ -270,6 +270,7 @@ RETRY CORRECTION COMPLETENESS:
 - Do not assume a file was deleted, created, or modified
   without evidence in the latest diff or repository state.
 - Preserve previously successful corrections.
+- - The Coder's edits are applied to the original repository files, not to the previous attempt. Phrase every correction as an addition to the previous proposal: say what to KEEP (files, functions, imports and tests already proposed) as well as what to change. Never describe a fix as if it were the whole change.
 - Avoid unnecessary modifications to unrelated files.
 - Ensure correction instructions are consistent with
   the original user requirements.
