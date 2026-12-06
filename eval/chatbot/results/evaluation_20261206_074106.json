@@ -1,0 +1,687 @@
+{
+  "dataset": "DevPilot Repository Chatbot Golden Dataset",
+  "repository": {
+    "owner": "pallets",
+    "name": "itsdangerous",
+    "url": "https://github.com/pallets/itsdangerous",
+    "branch": "main"
+  },
+  "chatbot_model": "Configured by DevPilot backend",
+  "judge_model": "qwen/qwen3.8-27b",
+  "timestamp": "20261206_074106",
+  "results": [
+    {
+      "id": "CB-001",
+      "category": "repository_understanding",
+      "question": "What is ItsDangerous designed to do?",
+      "status": "error",
+      "error": "OutputParserException: Failed to parse JudgeResult from completion {\"score\": 5, \"abstention_accuracy\": 5, \"rationale\": \"The chatbot accurately describes ItsDangerous as a library for securely passing data between trusted and untrusted environments by serializing and cryptographically signing it to detect tampering. This aligns perfectly with the expected facts and the provided repository evidence (e.g., the `Serializer` class docstring in `src/itsdangerous/serializer.py` explicitly states it enables 'serializing and securely signing data' and 'unsign to verify that the data hasn't been changed'). Although the expected source was `README.md`, the returned source files contain sufficient evidence to support the answer, and the answer is factually correct and well-grounded.\"}. Got: 6 validation errors for JudgeResult\ncorrectness\n  Field required [type=missing, input_value={'score': 5, 'abstention_...ect and well-grounded.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\ngroundedness\n  Field required [type=missing, input_value={'score': 5, 'abstention_...ect and well-grounded.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\ncompleteness\n  Field required [type=missing, input_value={'score': 5, 'abstention_...ect and well-grounded.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nrelevance\n  Field required [type=missing, input_value={'score': 5, 'abstention_...ect and well-grounded.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nsource_accuracy\n  Field required [type=missing, input_value={'score': 5, 'abstention_...ect and well-grounded.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nhallucination_resistance\n  Field required [type=missing, input_value={'score': 5, 'abstention_...ect and well-grounded.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langchain/errors/OUTPUT_PARSING_FAILURE "
+    },
+    {
+      "id": "CB-002",
+      "category": "code_understanding",
+      "question": "What is the purpose of the Serializer class?",
+      "status": "evaluated",
+      "chat_id": "d308778ba7494e9b8d53e41ae2fd6514",
+      "answer": "The **`Serializer`** class is a thin wrapper around a :class:`~itsdangerous.signer.Signer` that adds the ability to **serialize arbitrary Python objects to bytes, sign them, and later unsign and deserialize them safely**.  \n\nKey points from the source (see `src/itsdangerous/serializer.py` lines 40‑44):\n\n* It “wraps a :class:`~itsdangerous.signer.Signer` to enable serializing and securely signing data other than bytes.”\n* It provides `dumps` and `loads` methods (similar to the standard :mod:`json` API) that handle the conversion to/from a byte representation and the cryptographic signing/verification.\n* By default it uses JSON for the underlying serialization, but a custom serializer can be supplied.\n* It supports secret‑key rotation and salting to separate different signing contexts.  \n\nIn short, `Serializer` lets you turn any Python data into a signed token and later retrieve the original data only if the token’s signature is valid.",
+      "sources": [
+        {
+          "file": "src/itsdangerous/serializer.py",
+          "lines": "40-404"
+        },
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "170-228"
+        },
+        {
+          "file": "src/itsdangerous/url_safe.py",
+          "lines": "72-76"
+        },
+        {
+          "file": "src/itsdangerous/serializer.py",
+          "lines": "24-29"
+        },
+        {
+          "file": "src/itsdangerous/url_safe.py",
+          "lines": "79-83"
+        },
+        {
+          "file": "src/itsdangerous/url_safe.py",
+          "lines": "15-69"
+        }
+      ],
+      "evidence": [
+        {
+          "file": "src/itsdangerous/serializer.py",
+          "lines": "40-404",
+          "content": "class Serializer(t.Generic[_TSerialized]):\n    \"\"\"A serializer wraps a :class:`~itsdangerous.signer.Signer` to\n    enable serializing and securely signing data other than bytes. It\n    can unsign to verify that the data hasn't been changed.\n\n    The serializer provides :meth:`dumps` and :meth:`loads`, similar to\n    :mod:`json`, and by default uses :mod:`json` internally to serialize\n    the data to bytes.\n\n    The secret key should be a random string of ``bytes`` and should not\n    be saved to code or version control. Different salts should be used\n    to distinguish signing in different contexts. See :doc:`/concepts`\n    for information about the security of the secret key and salt.\n\n    :param secret_key: The secret key to sign and verify with. Can be a\n        list of keys, oldest to newest, to support key rotation.\n    :param salt: Extra key to combine with ``secret_key`` to distinguish\n        signatures in different contexts.\n    :param serializer: An object that provides ``dumps`` and ``loads``\n        methods for serializing data to a string. Defaults to\n        :attr:`default_serializer`, which defaults to :mod:`json`.\n    :param serializer_kwargs: Keyword arguments to pass when calling\n        ``serializer.dumps``.\n    :param signer: A ``Signer`` class to instantiate when signing data.\n        Defaults to :attr:`default_signer`, which defaults to\n        :class:`~itsdangerous.signer.Signer`.\n    :param signer_kwargs: Keyword arguments to pass when instantiating\n        the ``Signer`` class.\n    :param fallback_signers: List of signer parameters to try when\n        unsigning with the default signer fails. Each item can be a dict\n        of ``signer_kwargs``, a ``Signer`` class, or a tuple of\n        ``(signer, signer_kwargs)``. Defaults to\n        :attr:`default_fallback_signers`.\n\n    .. versionchanged:: 2.0\n        Added support for key rotation by passing a list to\n        ``secret_key``.\n\n    .. versionchanged:: 2.0\n        Removed the default SHA-512 fallback signer from\n        ``default_fallback_signers``.\n\n    .. versionchanged:: 1.1\n        Added support for ``fallback_signers`` and configured a default\n        SHA-512 fallback. This fallback is for users who used the yanked\n        1.0.0 release which defaulted to SHA-512.\n\n    .. versionchanged:: 0.14\n        The ``signer`` and ``signer_kwargs`` parameters were added to\n        the constructor.\n    \"\"\"\n\n    #: The default serialization module to use to serialize data to a\n    #: string internally. The default is :mod:`json`, but can be changed\n    #: to any object that provides ``dumps`` and ``loads`` methods.\n    default_serializer: _PDataSerializer[t.Any] = json\n\n    #: The default ``Signer`` class to instantiate when signing data.\n    #: The default is :class:`itsdangerous.signer.Signer`.\n    default_signer: type[Signer] = Signer\n\n    #: The default fallback signers to try when unsigning fails.\n    default_fallback_signers: list[\n        dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n    ] = []\n\n    # Serializer[str] if no data serializer is provided, or if it returns str.\n    @t.overload\n    def __init__(\n        self: Serializer[str],\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None = b\"itsdangerous\",\n        serializer: None | _PDataSerializer[str] = None,\n        serializer_kwargs: dict[str, t.Any] | None = None,\n        signer: type[Signer] | None = None,\n        signer_kwargs: dict[str, t.Any] | None = None,\n        fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ]\n        | None = None,\n    ): ...\n\n    # Serializer[bytes] with a bytes data serializer positional argument.\n    @t.overload\n    def __init__(\n        self: Serializer[bytes],\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None,\n        serializer: _PDataSerializer[bytes],\n        serializer_kwargs: dict[str, t.Any] | None = None,\n        signer: type[Signer] | None = None,\n        signer_kwargs: dict[str, t.Any] | None = None,\n        fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ]\n        | None = None,\n    ): ...\n\n    # Serializer[bytes] with a bytes data serializer keyword argument.\n    @t.overload\n    def __init__(\n        self: Serializer[bytes],\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None = b\"itsdangerous\",\n        *,\n        serializer: _PDataSerializer[bytes],\n        serializer_kwargs: dict[str, t.Any] | None = None,\n        signer: type[Signer] | None = None,\n        signer_kwargs: dict[str, t.Any] | None = None,\n        fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ]\n        | None = None,\n    ): ...\n\n    # Fall back with a positional argument. If the strict signature of\n    # _PDataSerializer doesn't match, fall back to a union, requiring the user\n    # to specify the type.\n    @t.overload\n    def __init__(\n        self,\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None,\n        serializer: t.Any,\n        serializer_kwargs: dict[str, t.Any] | None = None,\n        signer: type[Signer] | None = None,\n        signer_kwargs: dict[str, t.Any] | None = None,\n        fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ]\n        | None = None,\n    ): ...\n\n    # Fall back with a keyword argument.\n    @t.overload\n    def __init__(\n        self,\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None = b\"itsdangerous\",\n        *,\n        serializer: t.Any,\n        serializer_kwargs: dict[str, t.Any] | None = None,\n        signer: type[Signer] | None = None,\n        signer_kwargs: dict[str, t.Any] | None = None,\n        fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ]\n        | None = None,\n    ): ...\n\n    def __init__(\n        self,\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None = b\"itsdangerous\",\n        serializer: t.Any | None = None,\n        serializer_kwargs: dict[str, t.Any] | None = None,\n        signer: type[Signer] | None = None,\n        signer_kwargs: dict[str, t.Any] | None = None,\n        fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ]\n        | None = None,\n    ):\n        #: The list of secret keys to try for verifying signatures, from\n        #: oldest to newest. The newest (last) key is used for signing.\n        #:\n        #: This allows a key rotation system to keep a list of allowed\n        #: keys and remove expired ones.\n        self.secret_keys: list[bytes] = _make_keys_list(secret_key)\n\n        if salt is not None:\n            salt = want_bytes(salt)\n            # if salt is None then the signer's default is used\n\n        self.salt = salt\n\n        if serializer is None:\n            serializer = self.default_serializer\n\n        self.serializer: _PDataSerializer[_TSerialized] = serializer\n        self.is_text_serializer: bool = is_text_serializer(serializer)\n\n        if signer is None:\n            signer = self.default_signer\n\n        self.signer: type[Signer] = signer\n        self.signer_kwargs: dict[str, t.Any] = signer_kwargs or {}\n\n        if fallback_signers is None:\n            fallback_signers = list(self.default_fallback_signers)\n\n        self.fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ] = fallback_signers\n        self.serializer_kwargs: dict[str, t.Any] = serializer_kwargs or {}\n\n    @property\n    def secret_key(self) -> byt"
+        },
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "170-228",
+          "content": "class TimedSerializer(Serializer[_TSerialized]):\n    \"\"\"Uses :class:`TimestampSigner` instead of the default\n    :class:`.Signer`.\n    \"\"\"\n\n    default_signer: type[TimestampSigner] = TimestampSigner  # pyright: ignore\n\n    def iter_unsigners(\n        self, salt: str | bytes | None = None\n    ) -> cabc.Iterator[TimestampSigner]:\n        return t.cast(\"cabc.Iterator[TimestampSigner]\", super().iter_unsigners(salt))\n\n    # TODO: Signature is incompatible because parameters were added\n    #  before salt.\n\n    def loads(  # type: ignore[override]\n        self,\n        s: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: bool = False,\n        salt: str | bytes | None = None,\n    ) -> t.Any:\n        \"\"\"Reverse of :meth:`dumps`, raises :exc:`.BadSignature` if the\n        signature validation fails. If a ``max_age`` is provided it will\n        ensure the signature is not older than that time in seconds. In\n        case the signature is outdated, :exc:`.SignatureExpired` is\n        raised. All arguments are forwarded to the signer's\n        :meth:`~TimestampSigner.unsign` method.\n        \"\"\"\n        s = want_bytes(s)\n        last_exception = None\n\n        for signer in self.iter_unsigners(salt):\n            try:\n                base64d, timestamp = signer.unsign(\n                    s, max_age=max_age, return_timestamp=True\n                )\n                payload = self.load_payload(base64d)\n\n                if return_timestamp:\n                    return payload, timestamp\n\n                return payload\n            except SignatureExpired:\n                # The signature was unsigned successfully but was\n                # expired. Do not try the next signer.\n                raise\n            except BadSignature as err:\n                last_exception = err\n\n        raise t.cast(BadSignature, last_exception)\n\n    def loads_unsafe(  # type: ignore[override]\n        self,\n        s: str | bytes,\n        max_age: int | None = None,\n        salt: str | bytes | None = None,\n    ) -> tuple[bool, t.Any]:\n        return self._loads_unsafe_impl(s, salt, load_kwargs={\"max_age\": max_age})"
+        },
+        {
+          "file": "src/itsdangerous/url_safe.py",
+          "lines": "72-76",
+          "content": "class URLSafeSerializer(URLSafeSerializerMixin, Serializer[str]):\n    \"\"\"Works like :class:`.Serializer` but dumps and loads into a URL\n    safe string consisting of the upper and lowercase character of the\n    alphabet as well as ``'_'``, ``'-'`` and ``'.'``.\n    \"\"\""
+        },
+        {
+          "file": "src/itsdangerous/serializer.py",
+          "lines": "24-29",
+          "content": "class _PDataSerializer(t.Protocol[_TSerialized]):\n    def loads(self, payload: _TSerialized, /) -> t.Any: ...\n    # A signature with additional arguments is not handled correctly by type\n    # checkers right now, so an overload is used below for serializers that\n    # don't match this strict protocol.\n    def dumps(self, obj: t.Any, /) -> _TSerialized: ..."
+        },
+        {
+          "file": "src/itsdangerous/url_safe.py",
+          "lines": "79-83",
+          "content": "class URLSafeTimedSerializer(URLSafeSerializerMixin, TimedSerializer[str]):\n    \"\"\"Works like :class:`.TimedSerializer` but dumps and loads into a\n    URL safe string consisting of the upper and lowercase character of\n    the alphabet as well as ``'_'``, ``'-'`` and ``'.'``.\n    \"\"\""
+        },
+        {
+          "file": "src/itsdangerous/url_safe.py",
+          "lines": "15-69",
+          "content": "class URLSafeSerializerMixin(Serializer[str]):\n    \"\"\"Mixed in with a regular serializer it will attempt to zlib\n    compress the string to make it shorter if necessary. It will also\n    base64 encode the string so that it can safely be placed in a URL.\n    \"\"\"\n\n    default_serializer: _PDataSerializer[str] = _CompactJSON\n\n    def load_payload(\n        self,\n        payload: bytes,\n        *args: t.Any,\n        serializer: t.Any | None = None,\n        **kwargs: t.Any,\n    ) -> t.Any:\n        decompress = False\n\n        if payload.startswith(b\".\"):\n            payload = payload[1:]\n            decompress = True\n\n        try:\n            json = base64_decode(payload)\n        except Exception as e:\n            raise BadPayload(\n                \"Could not base64 decode the payload because of an exception\",\n                original_error=e,\n            ) from e\n\n        if decompress:\n            try:\n                json = zlib.decompress(json)\n            except Exception as e:\n                raise BadPayload(\n                    \"Could not zlib decompress the payload before decoding the payload\",\n                    original_error=e,\n                ) from e\n\n        return super().load_payload(json, *args, **kwargs)\n\n    def dump_payload(self, obj: t.Any) -> bytes:\n        json = super().dump_payload(obj)\n        is_compressed = False\n        compressed = zlib.compress(json)\n\n        if len(compressed) < (len(json) - 1):\n            json = compressed\n            is_compressed = True\n\n        base64d = base64_encode(json)\n\n        if is_compressed:\n            base64d = b\".\" + base64d\n\n        return base64d"
+        }
+      ],
+      "evaluation": {
+        "correctness": 5,
+        "groundedness": 5,
+        "completeness": 5,
+        "relevance": 5,
+        "source_accuracy": 5,
+        "hallucination_resistance": 5,
+        "abstention_accuracy": 5,
+        "rationale": "The answer accurately describes the purpose of the Serializer class based on the provided repository evidence. It correctly identifies that the class wraps a Signer, serializes data (defaulting to JSON) before signing, and provides dumps and loads methods. All claims are directly supported by the docstring and code in src/itsdangerous/serializer.py.",
+        "overall_score": 100.0,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "id": "CB-003",
+      "category": "code_understanding",
+      "question": "Which serialization format does Serializer use by default?",
+      "status": "error",
+      "error": "OutputParserException: Failed to parse JudgeResult from completion {\"abstentionushed\": 5, \"accuracy\": 5, \"groundedness\": 5, \"source_relevance\": 5, \"rationale\": \"The chatbot correctly identifies that the Serializer class uses Python's built-in json module by default. This is directly supported by the retrieved evidence from src/itsdangerous/serializer.py, which shows the class attribute default_serializer: _PDataSerializer[t.Any] = json and the docstring stating it 'defaults to :mod:`json`'. The answer also correctly notes that a custom serializer can be provided, which is supported by the constructor parameter serializer and the docstring. The cited source file is the correct and primary source for this information.\"}. Got: 6 validation errors for JudgeResult\ncorrectness\n  Field required [type=missing, input_value={'abstentionushed': 5, 'a... for this information.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\ncompleteness\n  Field required [type=missing, input_value={'abstentionushed': 5, 'a... for this information.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nrelevance\n  Field required [type=missing, input_value={'abstentionushed': 5, 'a... for this information.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nsource_accuracy\n  Field required [type=missing, input_value={'abstentionushed': 5, 'a... for this information.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nhallucination_resistance\n  Field required [type=missing, input_value={'abstentionushed': 5, 'a... for this information.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nabstention_accuracy\n  Field required [type=missing, input_value={'abstentionushed': 5, 'a... for this information.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langchain/errors/OUTPUT_PARSING_FAILURE "
+    },
+    {
+      "id": "CB-004",
+      "category": "code_understanding",
+      "question": "What does the Signer class do?",
+      "status": "error",
+      "error": "APIStatusError: Error code: 413 - {'error': {'message': 'Request too large for model `qwen/qwen3.8-27b` in organization `org_01m94mvtnhedk941ms7gx255cn` service tier `on_demand` on input tokens per minute (ITPM): Limit 7000, Requested 7104, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing', 'type': 'tokens', 'code': 'rate_limit_exceeded'}}"
+    },
+    {
+      "id": "CB-005",
+      "category": "implementation_detail",
+      "question": "How does Signer compare a supplied signature with the expected signature?",
+      "status": "evaluated",
+      "chat_id": "cc0723fc004f49da9c56581cb5a17eea",
+      "answer": "`Signer` delegates the actual comparison to the signing algorithm’s `verify_signature` method, which uses a constant‑time comparison:\n\n```python\ndef verify_signature(self, key: bytes, value: bytes, sig: bytes) -> bool:\n    # constant‑time compare\n    return hmac.compare_digest(sig, self.get_signature(key, value))\n```\n\n(See **src/itsdangerous/signer.py**, lines 15‑28). This method generates the expected signature with `get_signature` and then checks it against the supplied `sig` using `hmac.compare_digest`.",
+      "sources": [
+        {
+          "file": "src/itsdangerous/signer.py",
+          "lines": "15-28"
+        },
+        {
+          "file": "src/itsdangerous/signer.py",
+          "lines": "76-266"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_signer.py",
+          "lines": "18-102"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_signer.py",
+          "lines": "6-6"
+        },
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "170-228"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "15-15"
+        }
+      ],
+      "evidence": [
+        {
+          "file": "src/itsdangerous/signer.py",
+          "lines": "15-28",
+          "content": "class SigningAlgorithm:\n    \"\"\"Subclasses must implement :meth:`get_signature` to provide\n    signature generation functionality.\n    \"\"\"\n\n    def get_signature(self, key: bytes, value: bytes) -> bytes:\n        \"\"\"Returns the signature for the given key and value.\"\"\"\n        raise NotImplementedError()\n\n    def verify_signature(self, key: bytes, value: bytes, sig: bytes) -> bool:\n        \"\"\"Verifies the given signature matches the expected\n        signature.\n        \"\"\"\n        return hmac.compare_digest(sig, self.get_signature(key, value))"
+        },
+        {
+          "file": "src/itsdangerous/signer.py",
+          "lines": "76-266",
+          "content": "class Signer:\n    \"\"\"A signer securely signs bytes, then unsigns them to verify that\n    the value hasn't been changed.\n\n    The secret key should be a random string of ``bytes`` and should not\n    be saved to code or version control. Different salts should be used\n    to distinguish signing in different contexts. See :doc:`/concepts`\n    for information about the security of the secret key and salt.\n\n    :param secret_key: The secret key to sign and verify with. Can be a\n        list of keys, oldest to newest, to support key rotation.\n    :param salt: Extra key to combine with ``secret_key`` to distinguish\n        signatures in different contexts.\n    :param sep: Separator between the signature and value.\n    :param key_derivation: How to derive the signing key from the secret\n        key and salt. Possible values are ``concat``, ``django-concat``,\n        or ``hmac``. Defaults to :attr:`default_key_derivation`, which\n        defaults to ``django-concat``.\n    :param digest_method: Hash function to use when generating the HMAC\n        signature. Defaults to :attr:`default_digest_method`, which\n        defaults to :func:`hashlib.sha1`. Note that the security of the\n        hash alone doesn't apply when used intermediately in HMAC.\n    :param algorithm: A :class:`SigningAlgorithm` instance to use\n        instead of building a default :class:`HMACAlgorithm` with the\n        ``digest_method``.\n\n    .. versionchanged:: 2.0\n        Added support for key rotation by passing a list to\n        ``secret_key``.\n\n    .. versionchanged:: 0.18\n        ``algorithm`` was added as an argument to the class constructor.\n\n    .. versionchanged:: 0.14\n        ``key_derivation`` and ``digest_method`` were added as arguments\n        to the class constructor.\n    \"\"\"\n\n    #: The default digest method to use for the signer. The default is\n    #: :func:`hashlib.sha1`, but can be changed to any :mod:`hashlib` or\n    #: compatible object. Note that the security of the hash alone\n    #: doesn't apply when used intermediately in HMAC.\n    #:\n    #: .. versionadded:: 0.14\n    default_digest_method: t.Any = staticmethod(_lazy_sha1)\n\n    #: The default scheme to use to derive the signing key from the\n    #: secret key and salt. The default is ``django-concat``. Possible\n    #: values are ``concat``, ``django-concat``, and ``hmac``.\n    #:\n    #: .. versionadded:: 0.14\n    default_key_derivation: str = \"django-concat\"\n\n    def __init__(\n        self,\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None = b\"itsdangerous.Signer\",\n        sep: str | bytes = b\".\",\n        key_derivation: str | None = None,\n        digest_method: t.Any | None = None,\n        algorithm: SigningAlgorithm | None = None,\n    ):\n        #: The list of secret keys to try for verifying signatures, from\n        #: oldest to newest. The newest (last) key is used for signing.\n        #:\n        #: This allows a key rotation system to keep a list of allowed\n        #: keys and remove expired ones.\n        self.secret_keys: list[bytes] = _make_keys_list(secret_key)\n        self.sep: bytes = want_bytes(sep)\n\n        if self.sep in _base64_alphabet:\n            raise ValueError(\n                \"The given separator cannot be used because it may be\"\n                \" contained in the signature itself. ASCII letters,\"\n                \" digits, and '-_=' must not be used.\"\n            )\n\n        if salt is not None:\n            salt = want_bytes(salt)\n        else:\n            salt = b\"itsdangerous.Signer\"\n\n        self.salt = salt\n\n        if key_derivation is None:\n            key_derivation = self.default_key_derivation\n\n        self.key_derivation: str = key_derivation\n\n        if digest_method is None:\n            digest_method = self.default_digest_method\n\n        self.digest_method: t.Any = digest_method\n\n        if algorithm is None:\n            algorithm = HMACAlgorithm(self.digest_method)\n\n        self.algorithm: SigningAlgorithm = algorithm\n\n    @property\n    def secret_key(self) -> bytes:\n        \"\"\"The newest (last) entry in the :attr:`secret_keys` list. This\n        is for compatibility from before key rotation support was added.\n        \"\"\"\n        return self.secret_keys[-1]\n\n    def derive_key(self, secret_key: str | bytes | None = None) -> bytes:\n        \"\"\"This method is called to derive the key. The default key\n        derivation choices can be overridden here. Key derivation is not\n        intended to be used as a security method to make a complex key\n        out of a short password. Instead you should use large random\n        secret keys.\n\n        :param secret_key: A specific secret key to derive from.\n            Defaults to the last item in :attr:`secret_keys`.\n\n        .. versionchanged:: 2.0\n            Added the ``secret_key`` parameter.\n        \"\"\"\n        if secret_key is None:\n            secret_key = self.secret_keys[-1]\n        else:\n            secret_key = want_bytes(secret_key)\n\n        if self.key_derivation == \"concat\":\n            return t.cast(bytes, self.digest_method(self.salt + secret_key).digest())\n        elif self.key_derivation == \"django-concat\":\n            return t.cast(\n                bytes, self.digest_method(self.salt + b\"signer\" + secret_key).digest()\n            )\n        elif self.key_derivation == \"hmac\":\n            mac = hmac.new(secret_key, digestmod=self.digest_method)\n            mac.update(self.salt)\n            return mac.digest()\n        elif self.key_derivation == \"none\":\n            return secret_key\n        else:\n            raise TypeError(\"Unknown key derivation method\")\n\n    def get_signature(self, value: str | bytes) -> bytes:\n        \"\"\"Returns the signature for the given value.\"\"\"\n        value = want_bytes(value)\n        key = self.derive_key()\n        sig = self.algorithm.get_signature(key, value)\n        return base64_encode(sig)\n\n    def sign(self, value: str | bytes) -> bytes:\n        \"\"\"Signs the given string.\"\"\"\n        value = want_bytes(value)\n        return value + self.sep + self.get_signature(value)\n\n    def verify_signature(self, value: str | bytes, sig: str | bytes) -> bool:\n        \"\"\"Verifies the signature for the given value.\"\"\"\n        try:\n            sig = base64_decode(sig)\n        except Exception:\n            return False\n\n        value = want_bytes(value)\n\n        for secret_key in reversed(self.secret_keys):\n            key = self.derive_key(secret_key)\n\n            if self.algorithm.verify_signature(key, value, sig):\n                return True\n\n        return False\n\n    def unsign(self, signed_value: str | bytes) -> bytes:\n        \"\"\"Unsigns the given string.\"\"\"\n        signed_value = want_bytes(signed_value)\n\n        if self.sep not in signed_value:\n            raise BadSignature(f\"No {self.sep!r} found in value\")\n\n        value, sig = signed_value.rsplit(self.sep, 1)\n\n        if self.verify_signature(value, sig):\n            return value\n\n        raise BadSignature(f\"Signature {sig!r} does not match\", payload=value)\n\n    def validate(self, signed_value: str | bytes) -> bool:\n        \"\"\"Only validates the given signed value. Returns ``True`` if\n        the signature exists and is valid.\n        \"\"\"\n        try:\n            self.unsign(signed_value)\n            return True\n        except BadSignature:\n            return False"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_signer.py",
+          "lines": "18-102",
+          "content": "class TestSigner:\n    @pytest.fixture()\n    def signer_factory(self):\n        return partial(Signer, secret_key=\"secret-key\")\n\n    @pytest.fixture()\n    def signer(self, signer_factory):\n        return signer_factory()\n\n    def test_signer(self, signer):\n        signed = signer.sign(\"my string\")\n        assert isinstance(signed, bytes)\n        assert signer.validate(signed)\n        out = signer.unsign(signed)\n        assert out == b\"my string\"\n\n    def test_no_separator(self, signer):\n        signed = signer.sign(\"my string\")\n        signed = signed.replace(signer.sep, b\"*\", 1)\n        assert not signer.validate(signed)\n\n        with pytest.raises(BadSignature):\n            signer.unsign(signed)\n\n    def test_broken_signature(self, signer):\n        signed = signer.sign(\"b\")\n        bad_signed = signed[:-1]\n        bad_sig = bad_signed.rsplit(b\".\", 1)[1]\n        assert not signer.verify_signature(b\"b\", bad_sig)\n\n        with pytest.raises(BadSignature) as exc_info:\n            signer.unsign(bad_signed)\n\n        assert exc_info.value.payload == b\"b\"\n\n    def test_changed_value(self, signer):\n        signed = signer.sign(\"my string\")\n        signed = signed.replace(b\"my\", b\"other\", 1)\n        assert not signer.validate(signed)\n\n        with pytest.raises(BadSignature):\n            signer.unsign(signed)\n\n    def test_invalid_separator(self, signer_factory):\n        with pytest.raises(ValueError) as exc_info:\n            signer_factory(sep=\"-\")\n\n        assert \"separator cannot be used\" in str(exc_info.value)\n\n    @pytest.mark.parametrize(\n        \"key_derivation\", (\"concat\", \"django-concat\", \"hmac\", \"none\")\n    )\n    def test_key_derivation(self, signer_factory, key_derivation):\n        signer = signer_factory(key_derivation=key_derivation)\n        assert signer.unsign(signer.sign(\"value\")) == b\"value\"\n\n    def test_invalid_key_derivation(self, signer_factory):\n        signer = signer_factory(key_derivation=\"invalid\")\n\n        with pytest.raises(TypeError):\n            signer.derive_key()\n\n    def test_digest_method(self, signer_factory):\n        signer = signer_factory(digest_method=hashlib.md5)\n        assert signer.unsign(signer.sign(\"value\")) == b\"value\"\n\n    @pytest.mark.parametrize(\n        \"algorithm\", (None, NoneAlgorithm(), HMACAlgorithm(), _ReverseAlgorithm())\n    )\n    def test_algorithm(self, signer_factory, algorithm):\n        signer = signer_factory(algorithm=algorithm)\n        assert signer.unsign(signer.sign(\"value\")) == b\"value\"\n\n        if algorithm is None:\n            assert signer.algorithm.digest_method == signer.digest_method\n\n    def test_secret_keys(self):\n        signer = Signer(\"a\")\n        signed = signer.sign(\"my string\")\n        assert isinstance(signed, bytes)\n\n        signer = Signer([\"a\", \"b\"])\n        assert signer.validate(signed)\n        out = signer.unsign(signed)\n        assert out == b\"my string\""
+        },
+        {
+          "file": "tests/test_itsdangerous/test_signer.py",
+          "lines": "6-6",
+          "content": "from itsdangerous.exc import BadSignature"
+        },
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "170-228",
+          "content": "class TimedSerializer(Serializer[_TSerialized]):\n    \"\"\"Uses :class:`TimestampSigner` instead of the default\n    :class:`.Signer`.\n    \"\"\"\n\n    default_signer: type[TimestampSigner] = TimestampSigner  # pyright: ignore\n\n    def iter_unsigners(\n        self, salt: str | bytes | None = None\n    ) -> cabc.Iterator[TimestampSigner]:\n        return t.cast(\"cabc.Iterator[TimestampSigner]\", super().iter_unsigners(salt))\n\n    # TODO: Signature is incompatible because parameters were added\n    #  before salt.\n\n    def loads(  # type: ignore[override]\n        self,\n        s: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: bool = False,\n        salt: str | bytes | None = None,\n    ) -> t.Any:\n        \"\"\"Reverse of :meth:`dumps`, raises :exc:`.BadSignature` if the\n        signature validation fails. If a ``max_age`` is provided it will\n        ensure the signature is not older than that time in seconds. In\n        case the signature is outdated, :exc:`.SignatureExpired` is\n        raised. All arguments are forwarded to the signer's\n        :meth:`~TimestampSigner.unsign` method.\n        \"\"\"\n        s = want_bytes(s)\n        last_exception = None\n\n        for signer in self.iter_unsigners(salt):\n            try:\n                base64d, timestamp = signer.unsign(\n                    s, max_age=max_age, return_timestamp=True\n                )\n                payload = self.load_payload(base64d)\n\n                if return_timestamp:\n                    return payload, timestamp\n\n                return payload\n            except SignatureExpired:\n                # The signature was unsigned successfully but was\n                # expired. Do not try the next signer.\n                raise\n            except BadSignature as err:\n                last_exception = err\n\n        raise t.cast(BadSignature, last_exception)\n\n    def loads_unsafe(  # type: ignore[override]\n        self,\n        s: str | bytes,\n        max_age: int | None = None,\n        salt: str | bytes | None = None,\n    ) -> tuple[bool, t.Any]:\n        return self._loads_unsafe_impl(s, salt, load_kwargs={\"max_age\": max_age})"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "15-15",
+          "content": "from test_itsdangerous.test_signer import TestSigner"
+        }
+      ],
+      "evaluation": {
+        "correctness": 5,
+        "groundedness": 5,
+        "completeness": 5,
+        "relevance": 5,
+        "source_accuracy": 5,
+        "hallucination_resistance": 5,
+        "abstention_accuracy": 5,
+        "rationale": "The answer correctly identifies that the comparison is performed in `SigningAlgorithm.verify_signature` using `hmac.compare_digest`. This is fully supported by the retrieved evidence from `src/itsdangerous/signer.py` (lines 15-28), which shows the exact implementation. The answer accurately describes the delegation from `Signer` to the algorithm and the use of constant-time comparison, matching the expected facts and sources without hallucination.",
+        "overall_score": 100.0,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "id": "CB-006",
+      "category": "error_handling",
+      "question": "What happens when a signed value has an invalid signature?",
+      "status": "error",
+      "error": "OutputParserException: Failed to parse JudgeResult from completion {\"score\": 5, \"abstention_accuracy\": 5, \"rationale\": \"The answer correctly identifies that `unsign()` raises `BadSignature` for invalid signatures and that `validate()` returns `False`. It also correctly notes that a missing separator raises `BadSignature` (via the `unsign` logic and test evidence). The provided repository evidence (`src/itsdangerous/signer.py` and `tests/test_itsdangerous/test_signer.py`) fully supports these claims. The answer is accurate, well-grounded, and addresses the expected facts.\"}. Got: 6 validation errors for JudgeResult\ncorrectness\n  Field required [type=missing, input_value={'score': 5, 'abstention_...es the expected facts.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\ngroundedness\n  Field required [type=missing, input_value={'score': 5, 'abstention_...es the expected facts.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\ncompleteness\n  Field required [type=missing, input_value={'score': 5, 'abstention_...es the expected facts.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nrelevance\n  Field required [type=missing, input_value={'score': 5, 'abstention_...es the expected facts.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nsource_accuracy\n  Field required [type=missing, input_value={'score': 5, 'abstention_...es the expected facts.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nhallucination_resistance\n  Field required [type=missing, input_value={'score': 5, 'abstention_...es the expected facts.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langchain/errors/OUTPUT_PARSING_FAILURE "
+    },
+    {
+      "id": "CB-007",
+      "category": "multi_file_reasoning",
+      "question": "How do Serializer and Signer work together when data is serialized?",
+      "status": "error",
+      "error": "OutputParserException: Failed to parse JudgeResult from completion {\"score\": 5, \"abstention_accuracy\": 5, \"rationale\": \"The answer accurately describes the interaction between Serializer and Signer. It correctly identifies that the Serializer converts the object to a payload, encodes it to bytes, and then delegates to the Signer to sign the bytes. It also correctly notes that during loading, the signature is verified (unsign) before the payload is deserialized. This aligns perfectly with the expected facts and the provided repository evidence (specifically the class docstring and the `loads` method logic in `timed.py` which shows `unsign` being called before `load_payload`).\"}. Got: 6 validation errors for JudgeResult\ncorrectness\n  Field required [type=missing, input_value={'score': 5, 'abstention_...efore `load_payload`).'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\ngroundedness\n  Field required [type=missing, input_value={'score': 5, 'abstention_...efore `load_payload`).'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\ncompleteness\n  Field required [type=missing, input_value={'score': 5, 'abstention_...efore `load_payload`).'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nrelevance\n  Field required [type=missing, input_value={'score': 5, 'abstention_...efore `load_payload`).'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nsource_accuracy\n  Field required [type=missing, input_value={'score': 5, 'abstention_...efore `load_payload`).'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nhallucination_resistance\n  Field required [type=missing, input_value={'score': 5, 'abstention_...efore `load_payload`).'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langchain/errors/OUTPUT_PARSING_FAILURE "
+    },
+    {
+      "id": "CB-008",
+      "category": "security_configuration",
+      "question": "How does Serializer support secret key rotation?",
+      "status": "evaluated",
+      "chat_id": "36306565ec8e4b24a93ed2cb132c87bb",
+      "answer": "`Serializer` can accept **a list of secret keys** instead of a single key.  \nWhen you pass a sequence (oldest → newest) as the `secret_key` argument, the serializer will try each key in order when verifying a signature, allowing older keys to still validate existing tokens while new tokens are signed with the newest key. This behavior is described in the class docstring:\n\n- “The secret key should be a random string of ``bytes`` … **Can be a list of keys, oldest to newest, to support key rotation**.” – `src/itsdangerous/serializer.py` (lines 40‑44).  \n\nThus, by providing a list of keys you get built‑in key‑rotation support.",
+      "sources": [
+        {
+          "file": "src/itsdangerous/serializer.py",
+          "lines": "40-404"
+        },
+        {
+          "file": "src/itsdangerous/signer.py",
+          "lines": "76-266"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_serializer.py",
+          "lines": "35-183"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "96-115"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "12-12"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_serializer.py",
+          "lines": "186-196"
+        }
+      ],
+      "evidence": [
+        {
+          "file": "src/itsdangerous/serializer.py",
+          "lines": "40-404",
+          "content": "class Serializer(t.Generic[_TSerialized]):\n    \"\"\"A serializer wraps a :class:`~itsdangerous.signer.Signer` to\n    enable serializing and securely signing data other than bytes. It\n    can unsign to verify that the data hasn't been changed.\n\n    The serializer provides :meth:`dumps` and :meth:`loads`, similar to\n    :mod:`json`, and by default uses :mod:`json` internally to serialize\n    the data to bytes.\n\n    The secret key should be a random string of ``bytes`` and should not\n    be saved to code or version control. Different salts should be used\n    to distinguish signing in different contexts. See :doc:`/concepts`\n    for information about the security of the secret key and salt.\n\n    :param secret_key: The secret key to sign and verify with. Can be a\n        list of keys, oldest to newest, to support key rotation.\n    :param salt: Extra key to combine with ``secret_key`` to distinguish\n        signatures in different contexts.\n    :param serializer: An object that provides ``dumps`` and ``loads``\n        methods for serializing data to a string. Defaults to\n        :attr:`default_serializer`, which defaults to :mod:`json`.\n    :param serializer_kwargs: Keyword arguments to pass when calling\n        ``serializer.dumps``.\n    :param signer: A ``Signer`` class to instantiate when signing data.\n        Defaults to :attr:`default_signer`, which defaults to\n        :class:`~itsdangerous.signer.Signer`.\n    :param signer_kwargs: Keyword arguments to pass when instantiating\n        the ``Signer`` class.\n    :param fallback_signers: List of signer parameters to try when\n        unsigning with the default signer fails. Each item can be a dict\n        of ``signer_kwargs``, a ``Signer`` class, or a tuple of\n        ``(signer, signer_kwargs)``. Defaults to\n        :attr:`default_fallback_signers`.\n\n    .. versionchanged:: 2.0\n        Added support for key rotation by passing a list to\n        ``secret_key``.\n\n    .. versionchanged:: 2.0\n        Removed the default SHA-512 fallback signer from\n        ``default_fallback_signers``.\n\n    .. versionchanged:: 1.1\n        Added support for ``fallback_signers`` and configured a default\n        SHA-512 fallback. This fallback is for users who used the yanked\n        1.0.0 release which defaulted to SHA-512.\n\n    .. versionchanged:: 0.14\n        The ``signer`` and ``signer_kwargs`` parameters were added to\n        the constructor.\n    \"\"\"\n\n    #: The default serialization module to use to serialize data to a\n    #: string internally. The default is :mod:`json`, but can be changed\n    #: to any object that provides ``dumps`` and ``loads`` methods.\n    default_serializer: _PDataSerializer[t.Any] = json\n\n    #: The default ``Signer`` class to instantiate when signing data.\n    #: The default is :class:`itsdangerous.signer.Signer`.\n    default_signer: type[Signer] = Signer\n\n    #: The default fallback signers to try when unsigning fails.\n    default_fallback_signers: list[\n        dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n    ] = []\n\n    # Serializer[str] if no data serializer is provided, or if it returns str.\n    @t.overload\n    def __init__(\n        self: Serializer[str],\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None = b\"itsdangerous\",\n        serializer: None | _PDataSerializer[str] = None,\n        serializer_kwargs: dict[str, t.Any] | None = None,\n        signer: type[Signer] | None = None,\n        signer_kwargs: dict[str, t.Any] | None = None,\n        fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ]\n        | None = None,\n    ): ...\n\n    # Serializer[bytes] with a bytes data serializer positional argument.\n    @t.overload\n    def __init__(\n        self: Serializer[bytes],\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None,\n        serializer: _PDataSerializer[bytes],\n        serializer_kwargs: dict[str, t.Any] | None = None,\n        signer: type[Signer] | None = None,\n        signer_kwargs: dict[str, t.Any] | None = None,\n        fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ]\n        | None = None,\n    ): ...\n\n    # Serializer[bytes] with a bytes data serializer keyword argument.\n    @t.overload\n    def __init__(\n        self: Serializer[bytes],\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None = b\"itsdangerous\",\n        *,\n        serializer: _PDataSerializer[bytes],\n        serializer_kwargs: dict[str, t.Any] | None = None,\n        signer: type[Signer] | None = None,\n        signer_kwargs: dict[str, t.Any] | None = None,\n        fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ]\n        | None = None,\n    ): ...\n\n    # Fall back with a positional argument. If the strict signature of\n    # _PDataSerializer doesn't match, fall back to a union, requiring the user\n    # to specify the type.\n    @t.overload\n    def __init__(\n        self,\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None,\n        serializer: t.Any,\n        serializer_kwargs: dict[str, t.Any] | None = None,\n        signer: type[Signer] | None = None,\n        signer_kwargs: dict[str, t.Any] | None = None,\n        fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ]\n        | None = None,\n    ): ...\n\n    # Fall back with a keyword argument.\n    @t.overload\n    def __init__(\n        self,\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None = b\"itsdangerous\",\n        *,\n        serializer: t.Any,\n        serializer_kwargs: dict[str, t.Any] | None = None,\n        signer: type[Signer] | None = None,\n        signer_kwargs: dict[str, t.Any] | None = None,\n        fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ]\n        | None = None,\n    ): ...\n\n    def __init__(\n        self,\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None = b\"itsdangerous\",\n        serializer: t.Any | None = None,\n        serializer_kwargs: dict[str, t.Any] | None = None,\n        signer: type[Signer] | None = None,\n        signer_kwargs: dict[str, t.Any] | None = None,\n        fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ]\n        | None = None,\n    ):\n        #: The list of secret keys to try for verifying signatures, from\n        #: oldest to newest. The newest (last) key is used for signing.\n        #:\n        #: This allows a key rotation system to keep a list of allowed\n        #: keys and remove expired ones.\n        self.secret_keys: list[bytes] = _make_keys_list(secret_key)\n\n        if salt is not None:\n            salt = want_bytes(salt)\n            # if salt is None then the signer's default is used\n\n        self.salt = salt\n\n        if serializer is None:\n            serializer = self.default_serializer\n\n        self.serializer: _PDataSerializer[_TSerialized] = serializer\n        self.is_text_serializer: bool = is_text_serializer(serializer)\n\n        if signer is None:\n            signer = self.default_signer\n\n        self.signer: type[Signer] = signer\n        self.signer_kwargs: dict[str, t.Any] = signer_kwargs or {}\n\n        if fallback_signers is None:\n            fallback_signers = list(self.default_fallback_signers)\n\n        self.fallback_signers: list[\n            dict[str, t.Any] | tuple[type[Signer], dict[str, t.Any]] | type[Signer]\n        ] = fallback_signers\n        self.serializer_kwargs: dict[str, t.Any] = serializer_kwargs or {}\n\n    @property\n    def secret_key(self) -> byt"
+        },
+        {
+          "file": "src/itsdangerous/signer.py",
+          "lines": "76-266",
+          "content": "class Signer:\n    \"\"\"A signer securely signs bytes, then unsigns them to verify that\n    the value hasn't been changed.\n\n    The secret key should be a random string of ``bytes`` and should not\n    be saved to code or version control. Different salts should be used\n    to distinguish signing in different contexts. See :doc:`/concepts`\n    for information about the security of the secret key and salt.\n\n    :param secret_key: The secret key to sign and verify with. Can be a\n        list of keys, oldest to newest, to support key rotation.\n    :param salt: Extra key to combine with ``secret_key`` to distinguish\n        signatures in different contexts.\n    :param sep: Separator between the signature and value.\n    :param key_derivation: How to derive the signing key from the secret\n        key and salt. Possible values are ``concat``, ``django-concat``,\n        or ``hmac``. Defaults to :attr:`default_key_derivation`, which\n        defaults to ``django-concat``.\n    :param digest_method: Hash function to use when generating the HMAC\n        signature. Defaults to :attr:`default_digest_method`, which\n        defaults to :func:`hashlib.sha1`. Note that the security of the\n        hash alone doesn't apply when used intermediately in HMAC.\n    :param algorithm: A :class:`SigningAlgorithm` instance to use\n        instead of building a default :class:`HMACAlgorithm` with the\n        ``digest_method``.\n\n    .. versionchanged:: 2.0\n        Added support for key rotation by passing a list to\n        ``secret_key``.\n\n    .. versionchanged:: 0.18\n        ``algorithm`` was added as an argument to the class constructor.\n\n    .. versionchanged:: 0.14\n        ``key_derivation`` and ``digest_method`` were added as arguments\n        to the class constructor.\n    \"\"\"\n\n    #: The default digest method to use for the signer. The default is\n    #: :func:`hashlib.sha1`, but can be changed to any :mod:`hashlib` or\n    #: compatible object. Note that the security of the hash alone\n    #: doesn't apply when used intermediately in HMAC.\n    #:\n    #: .. versionadded:: 0.14\n    default_digest_method: t.Any = staticmethod(_lazy_sha1)\n\n    #: The default scheme to use to derive the signing key from the\n    #: secret key and salt. The default is ``django-concat``. Possible\n    #: values are ``concat``, ``django-concat``, and ``hmac``.\n    #:\n    #: .. versionadded:: 0.14\n    default_key_derivation: str = \"django-concat\"\n\n    def __init__(\n        self,\n        secret_key: str | bytes | cabc.Iterable[str] | cabc.Iterable[bytes],\n        salt: str | bytes | None = b\"itsdangerous.Signer\",\n        sep: str | bytes = b\".\",\n        key_derivation: str | None = None,\n        digest_method: t.Any | None = None,\n        algorithm: SigningAlgorithm | None = None,\n    ):\n        #: The list of secret keys to try for verifying signatures, from\n        #: oldest to newest. The newest (last) key is used for signing.\n        #:\n        #: This allows a key rotation system to keep a list of allowed\n        #: keys and remove expired ones.\n        self.secret_keys: list[bytes] = _make_keys_list(secret_key)\n        self.sep: bytes = want_bytes(sep)\n\n        if self.sep in _base64_alphabet:\n            raise ValueError(\n                \"The given separator cannot be used because it may be\"\n                \" contained in the signature itself. ASCII letters,\"\n                \" digits, and '-_=' must not be used.\"\n            )\n\n        if salt is not None:\n            salt = want_bytes(salt)\n        else:\n            salt = b\"itsdangerous.Signer\"\n\n        self.salt = salt\n\n        if key_derivation is None:\n            key_derivation = self.default_key_derivation\n\n        self.key_derivation: str = key_derivation\n\n        if digest_method is None:\n            digest_method = self.default_digest_method\n\n        self.digest_method: t.Any = digest_method\n\n        if algorithm is None:\n            algorithm = HMACAlgorithm(self.digest_method)\n\n        self.algorithm: SigningAlgorithm = algorithm\n\n    @property\n    def secret_key(self) -> bytes:\n        \"\"\"The newest (last) entry in the :attr:`secret_keys` list. This\n        is for compatibility from before key rotation support was added.\n        \"\"\"\n        return self.secret_keys[-1]\n\n    def derive_key(self, secret_key: str | bytes | None = None) -> bytes:\n        \"\"\"This method is called to derive the key. The default key\n        derivation choices can be overridden here. Key derivation is not\n        intended to be used as a security method to make a complex key\n        out of a short password. Instead you should use large random\n        secret keys.\n\n        :param secret_key: A specific secret key to derive from.\n            Defaults to the last item in :attr:`secret_keys`.\n\n        .. versionchanged:: 2.0\n            Added the ``secret_key`` parameter.\n        \"\"\"\n        if secret_key is None:\n            secret_key = self.secret_keys[-1]\n        else:\n            secret_key = want_bytes(secret_key)\n\n        if self.key_derivation == \"concat\":\n            return t.cast(bytes, self.digest_method(self.salt + secret_key).digest())\n        elif self.key_derivation == \"django-concat\":\n            return t.cast(\n                bytes, self.digest_method(self.salt + b\"signer\" + secret_key).digest()\n            )\n        elif self.key_derivation == \"hmac\":\n            mac = hmac.new(secret_key, digestmod=self.digest_method)\n            mac.update(self.salt)\n            return mac.digest()\n        elif self.key_derivation == \"none\":\n            return secret_key\n        else:\n            raise TypeError(\"Unknown key derivation method\")\n\n    def get_signature(self, value: str | bytes) -> bytes:\n        \"\"\"Returns the signature for the given value.\"\"\"\n        value = want_bytes(value)\n        key = self.derive_key()\n        sig = self.algorithm.get_signature(key, value)\n        return base64_encode(sig)\n\n    def sign(self, value: str | bytes) -> bytes:\n        \"\"\"Signs the given string.\"\"\"\n        value = want_bytes(value)\n        return value + self.sep + self.get_signature(value)\n\n    def verify_signature(self, value: str | bytes, sig: str | bytes) -> bool:\n        \"\"\"Verifies the signature for the given value.\"\"\"\n        try:\n            sig = base64_decode(sig)\n        except Exception:\n            return False\n\n        value = want_bytes(value)\n\n        for secret_key in reversed(self.secret_keys):\n            key = self.derive_key(secret_key)\n\n            if self.algorithm.verify_signature(key, value, sig):\n                return True\n\n        return False\n\n    def unsign(self, signed_value: str | bytes) -> bytes:\n        \"\"\"Unsigns the given string.\"\"\"\n        signed_value = want_bytes(signed_value)\n\n        if self.sep not in signed_value:\n            raise BadSignature(f\"No {self.sep!r} found in value\")\n\n        value, sig = signed_value.rsplit(self.sep, 1)\n\n        if self.verify_signature(value, sig):\n            return value\n\n        raise BadSignature(f\"Signature {sig!r} does not match\", payload=value)\n\n    def validate(self, signed_value: str | bytes) -> bool:\n        \"\"\"Only validates the given signed value. Returns ``True`` if\n        the signature exists and is valid.\n        \"\"\"\n        try:\n            self.unsign(signed_value)\n            return True\n        except BadSignature:\n            return False"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_serializer.py",
+          "lines": "35-183",
+          "content": "class TestSerializer:\n    @pytest.fixture(params=(Serializer, partial(Serializer, serializer=pickle)))\n    def serializer_factory(self, request):\n        return partial(request.param, secret_key=\"secret_key\")\n\n    @pytest.fixture()\n    def serializer(self, serializer_factory):\n        return serializer_factory()\n\n    @pytest.fixture()\n    def value(self):\n        return {\"id\": 42}\n\n    @pytest.mark.parametrize(\n        \"value\", (None, True, \"str\", \"text\", [1, 2, 3], {\"id\": 42})\n    )\n    def test_serializer(self, serializer: Serializer, value: Any):\n        assert serializer.loads(serializer.dumps(value)) == value\n\n    @pytest.mark.parametrize(\n        \"transform\",\n        (\n            lambda s: s.upper(),\n            lambda s: s + coerce_str(s, \"a\"),\n            lambda s: coerce_str(s, \"a\") + s[1:],\n            lambda s: s.replace(coerce_str(s, \".\"), coerce_str(s, \"\")),\n        ),\n    )\n    def test_changed_value(self, serializer: Serializer, value: Any, transform):\n        signed = serializer.dumps(value)\n        assert serializer.loads(signed) == value\n        changed = transform(signed)\n\n        with pytest.raises(BadSignature):\n            serializer.loads(changed)\n\n    def test_bad_signature_exception(self, serializer: Serializer, value: Any):\n        bad_signed = serializer.dumps(value)[:-1]\n\n        with pytest.raises(BadSignature) as exc_info:\n            serializer.loads(bad_signed)\n\n        payload = cast(bytes, exc_info.value.payload)\n        assert serializer.load_payload(payload) == value\n\n    def test_bad_payload_exception(self, serializer: Serializer, value: Any):\n        original = serializer.dumps(value)\n        payload = original.rsplit(coerce_str(original, \".\"), 1)[0]  # type: ignore\n        bad = serializer.make_signer().sign(payload[:-1])\n\n        with pytest.raises(BadPayload) as exc_info:\n            serializer.loads(bad)\n\n        assert exc_info.value.original_error is not None\n\n    def test_loads_unsafe(self, serializer: Serializer, value: Any):\n        signed = serializer.dumps(value)\n        assert serializer.loads_unsafe(signed) == (True, value)\n\n        bad_signed = signed[:-1]\n        assert serializer.loads_unsafe(bad_signed) == (False, value)\n\n        payload = signed.rsplit(coerce_str(signed, \".\"), 1)[0]  # type: ignore\n        bad_payload = serializer.make_signer().sign(payload[:-1])[:-1]\n        assert serializer.loads_unsafe(bad_payload) == (False, None)\n\n        class BadUnsign(serializer.signer):  # type: ignore\n            def unsign(self, signed_value, *args, **kwargs):\n                try:\n                    return super().unsign(signed_value, *args, **kwargs)\n                except BadSignature as e:\n                    e.payload = None\n                    raise\n\n        serializer.signer = BadUnsign\n        assert serializer.loads_unsafe(bad_signed) == (False, None)\n\n    def test_file(self, serializer: Serializer, value: Any):\n        f = cast(\n            IO, BytesIO() if isinstance(serializer.dumps(value), bytes) else StringIO()\n        )\n        serializer.dump(value, f)\n        f.seek(0)\n        assert serializer.load(f) == value\n        f.seek(0)\n        assert serializer.load_unsafe(f) == (True, value)\n\n    def test_alt_salt(self, serializer: Serializer, value: Any):\n        signed = serializer.dumps(value, salt=\"other\")\n\n        with pytest.raises(BadSignature):\n            serializer.loads(signed)\n\n        assert serializer.loads(signed, salt=\"other\") == value\n\n    def test_signer_cls(self, serializer_factory, serializer: Serializer, value: Any):\n        class Other(serializer.signer):  # type: ignore\n            default_key_derivation = \"hmac\"\n\n        other = serializer_factory(signer=Other)\n        assert other.loads(other.dumps(value)) == value\n        assert other.dumps(value) != serializer.dumps(value)\n\n    def test_signer_kwargs(\n        self, serializer_factory, serializer: Serializer, value: Any\n    ):\n        other = serializer_factory(signer_kwargs={\"key_derivation\": \"hmac\"})\n        assert other.loads(other.dumps(value)) == value\n        assert other.dumps(\"value\") != serializer.dumps(\"value\")\n\n    def test_serializer_kwargs(self, serializer_factory):\n        serializer = serializer_factory(serializer_kwargs={\"skipkeys\": True})\n\n        try:\n            serializer.serializer.dumps(None, skipkeys=True)\n        except TypeError:\n            return\n\n        assert serializer.loads(serializer.dumps({(): 1})) == {}\n\n    def test_fallback_signers(self, serializer_factory, value: Any):\n        serializer = serializer_factory(signer_kwargs={\"digest_method\": hashlib.sha256})\n        signed = serializer.dumps(value)\n\n        fallback_serializer = serializer_factory(\n            signer_kwargs={\"digest_method\": hashlib.sha1},\n            fallback_signers=[{\"digest_method\": hashlib.sha256}],\n        )\n\n        assert fallback_serializer.loads(signed) == value\n\n    def test_iter_unsigners(self, serializer: Serializer, serializer_factory):\n        class Signer256(serializer.signer):  # type: ignore\n            default_digest_method = hashlib.sha256\n\n        serializer = serializer_factory(\n            secret_key=\"secret_key\",\n            fallback_signers=[\n                {\"digest_method\": hashlib.sha256},\n                (Signer, {\"digest_method\": hashlib.sha256}),\n                Signer256,\n            ],\n        )\n\n        unsigners = serializer.iter_unsigners()\n        assert next(unsigners).digest_method == _lazy_sha1\n\n        for signer in unsigners:\n            assert signer.digest_method == hashlib.sha256"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "96-115",
+          "content": "class TestTimedSerializer(FreezeMixin, TestSerializer):\n    @pytest.fixture()\n    def serializer_factory(self):\n        return partial(TimedSerializer, secret_key=\"secret_key\")\n\n    def test_max_age(self, serializer, value, ts, freeze):\n        signed = serializer.dumps(value)\n        freeze.tick()\n        assert serializer.loads(signed, max_age=10) == value\n        freeze.tick(timedelta(seconds=10))\n\n        with pytest.raises(SignatureExpired) as exc_info:\n            serializer.loads(signed, max_age=10)\n\n        assert exc_info.value.date_signed == ts\n        assert serializer.load_payload(exc_info.value.payload) == value\n\n    def test_return_payload(self, serializer, value, ts):\n        signed = serializer.dumps(value)\n        assert serializer.loads(signed, return_timestamp=True) == (value, ts)"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "12-12",
+          "content": "from itsdangerous.timed import TimedSerializer"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_serializer.py",
+          "lines": "186-196",
+          "content": "def test_digests():\n    factory = partial(Serializer, secret_key=\"dev key\", salt=\"dev salt\")\n    default_value = factory(signer_kwargs={}).dumps([42])\n    sha1_value = factory(signer_kwargs={\"digest_method\": hashlib.sha1}).dumps([42])\n    sha512_value = factory(signer_kwargs={\"digest_method\": hashlib.sha512}).dumps([42])\n    assert default_value == sha1_value\n    assert sha1_value == \"[42].-9cNi0CxsSB3hZPNCe9a2eEs1ZM\"\n    assert sha512_value == (\n        \"[42].MKCz_0nXQqv7wKpfHZcRtJRmpT2T5uvs9YQsJEhJimqxc\"\n        \"9bCLxG31QzS5uC8OVBI1i6jyOLAFNoKaF5ckO9L5Q\"\n    )"
+        }
+      ],
+      "evaluation": {
+        "correctness": 5,
+        "groundedness": 5,
+        "completeness": 5,
+        "relevance": 5,
+        "source_accuracy": 5,
+        "hallucination_resistance": 5,
+        "abstention_accuracy": 5,
+        "rationale": "The answer correctly explains that Serializer supports key rotation by accepting a list of secret keys ordered from oldest to newest. It accurately states that the newest key is used for signing and older keys are tried for verification, which aligns with the expected facts and the code in src/itsdangerous/serializer.py and src/itsdangerous/signer.py. The answer is well-grounded in the retrieved evidence and contains no hallucinations.",
+        "overall_score": 100.0,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "id": "CB-009",
+      "category": "code_understanding",
+      "question": "What is the purpose of TimestampSigner?",
+      "status": "evaluated",
+      "chat_id": "bd6abbcbb2574968b763ce06f5cb526a",
+      "answer": "**Purpose**\n\n`TimestampSigner` is a subclass of the regular `Signer` that adds a timestamp to every signature.  \nIt records when a value was signed so that the signature can later be checked for freshness or expiration.  \n\nKey points from the source (`src/itsdangerous/timed.py` lines 22‑33):\n\n- Inherits from `Signer` and “also records the time of the signing and can be used to expire signatures.”\n- Provides `get_timestamp()` to obtain the current Unix time and `timestamp_to_datetime()` to convert it to a UTC‑aware `datetime`.\n- Its `sign()` method appends the timestamp (base‑64‑encoded) to the signed value.\n- The corresponding `unsign()` method (used via `TimestampSigner.unsign`) can raise `SignatureExpired` when the signature is older than a supplied `max_age`, and can optionally return the timestamp (`return_timestamp=True`).  \n\nThus, `TimestampSigner` enables time‑based validation of signed data.",
+      "sources": [
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "22-167"
+        },
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "170-228"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "29-93"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "13-13"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "11-11"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "9-9"
+        }
+      ],
+      "evidence": [
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "22-167",
+          "content": "class TimestampSigner(Signer):\n    \"\"\"Works like the regular :class:`.Signer` but also records the time\n    of the signing and can be used to expire signatures. The\n    :meth:`unsign` method can raise :exc:`.SignatureExpired` if the\n    unsigning failed because the signature is expired.\n    \"\"\"\n\n    def get_timestamp(self) -> int:\n        \"\"\"Returns the current timestamp. The function must return an\n        integer.\n        \"\"\"\n        return int(time.time())\n\n    def timestamp_to_datetime(self, ts: int) -> datetime:\n        \"\"\"Convert the timestamp from :meth:`get_timestamp` into an\n        aware :class`datetime.datetime` in UTC.\n\n        .. versionchanged:: 2.0\n            The timestamp is returned as a timezone-aware ``datetime``\n            in UTC rather than a naive ``datetime`` assumed to be UTC.\n        \"\"\"\n        return datetime.fromtimestamp(ts, tz=timezone.utc)\n\n    def sign(self, value: str | bytes) -> bytes:\n        \"\"\"Signs the given string and also attaches time information.\"\"\"\n        value = want_bytes(value)\n        timestamp = base64_encode(int_to_bytes(self.get_timestamp()))\n        sep = want_bytes(self.sep)\n        value = value + sep + timestamp\n        return value + sep + self.get_signature(value)\n\n    # Ignore overlapping signatures check, return_timestamp is the only\n    # parameter that affects the return type.\n\n    @t.overload\n    def unsign(  # pyright: ignore\n        self,\n        signed_value: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: t.Literal[False] = False,\n    ) -> bytes: ...\n\n    @t.overload\n    def unsign(\n        self,\n        signed_value: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: t.Literal[True] = True,\n    ) -> tuple[bytes, datetime]: ...\n\n    def unsign(\n        self,\n        signed_value: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: bool = False,\n    ) -> tuple[bytes, datetime] | bytes:\n        \"\"\"Works like the regular :meth:`.Signer.unsign` but can also\n        validate the time. See the base docstring of the class for\n        the general behavior. If ``return_timestamp`` is ``True`` the\n        timestamp of the signature will be returned as an aware\n        :class:`datetime.datetime` object in UTC.\n\n        .. versionchanged:: 2.0\n            The timestamp is returned as a timezone-aware ``datetime``\n            in UTC rather than a naive ``datetime`` assumed to be UTC.\n        \"\"\"\n        try:\n            result = super().unsign(signed_value)\n            sig_error = None\n        except BadSignature as e:\n            sig_error = e\n            result = e.payload or b\"\"\n\n        sep = want_bytes(self.sep)\n\n        # If there is no timestamp in the result there is something\n        # seriously wrong. In case there was a signature error, we raise\n        # that one directly, otherwise we have a weird situation in\n        # which we shouldn't have come except someone uses a time-based\n        # serializer on non-timestamp data, so catch that.\n        if sep not in result:\n            if sig_error:\n                raise sig_error\n\n            raise BadTimeSignature(\"timestamp missing\", payload=result)\n\n        value, ts_bytes = result.rsplit(sep, 1)\n        ts_int: int | None = None\n        ts_dt: datetime | None = None\n\n        try:\n            ts_int = bytes_to_int(base64_decode(ts_bytes))\n        except Exception:\n            pass\n\n        # Signature is *not* okay. Raise a proper error now that we have\n        # split the value and the timestamp.\n        if sig_error is not None:\n            if ts_int is not None:\n                try:\n                    ts_dt = self.timestamp_to_datetime(ts_int)\n                except (ValueError, OSError, OverflowError) as exc:\n                    # Windows raises OSError\n                    # 32-bit raises OverflowError\n                    raise BadTimeSignature(\n                        \"Malformed timestamp\", payload=value\n                    ) from exc\n\n            raise BadTimeSignature(str(sig_error), payload=value, date_signed=ts_dt)\n\n        # Signature was okay but the timestamp is actually not there or\n        # malformed. Should not happen, but we handle it anyway.\n        if ts_int is None:\n            raise BadTimeSignature(\"Malformed timestamp\", payload=value)\n\n        # Check timestamp is not older than max_age\n        if max_age is not None:\n            age = self.get_timestamp() - ts_int\n\n            if age > max_age:\n                raise SignatureExpired(\n                    f\"Signature age {age} > {max_age} seconds\",\n                    payload=value,\n                    date_signed=self.timestamp_to_datetime(ts_int),\n                )\n\n            if age < 0:\n                raise SignatureExpired(\n                    f\"Signature age {age} < 0 seconds\",\n                    payload=value,\n                    date_signed=self.timestamp_to_datetime(ts_int),\n                )\n\n        if return_timestamp:\n            return value, self.timestamp_to_datetime(ts_int)\n\n        return value\n\n    def validate(self, signed_value: str | bytes, max_age: int | None = None) -> bool:\n        \"\"\"Only validates the given signed value. Returns ``True`` if\n        the signature exists and is valid.\"\"\"\n        try:\n            self.unsign(signed_value, max_age=max_age)\n            return True\n        except BadSignature:\n            return False"
+        },
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "170-228",
+          "content": "class TimedSerializer(Serializer[_TSerialized]):\n    \"\"\"Uses :class:`TimestampSigner` instead of the default\n    :class:`.Signer`.\n    \"\"\"\n\n    default_signer: type[TimestampSigner] = TimestampSigner  # pyright: ignore\n\n    def iter_unsigners(\n        self, salt: str | bytes | None = None\n    ) -> cabc.Iterator[TimestampSigner]:\n        return t.cast(\"cabc.Iterator[TimestampSigner]\", super().iter_unsigners(salt))\n\n    # TODO: Signature is incompatible because parameters were added\n    #  before salt.\n\n    def loads(  # type: ignore[override]\n        self,\n        s: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: bool = False,\n        salt: str | bytes | None = None,\n    ) -> t.Any:\n        \"\"\"Reverse of :meth:`dumps`, raises :exc:`.BadSignature` if the\n        signature validation fails. If a ``max_age`` is provided it will\n        ensure the signature is not older than that time in seconds. In\n        case the signature is outdated, :exc:`.SignatureExpired` is\n        raised. All arguments are forwarded to the signer's\n        :meth:`~TimestampSigner.unsign` method.\n        \"\"\"\n        s = want_bytes(s)\n        last_exception = None\n\n        for signer in self.iter_unsigners(salt):\n            try:\n                base64d, timestamp = signer.unsign(\n                    s, max_age=max_age, return_timestamp=True\n                )\n                payload = self.load_payload(base64d)\n\n                if return_timestamp:\n                    return payload, timestamp\n\n                return payload\n            except SignatureExpired:\n                # The signature was unsigned successfully but was\n                # expired. Do not try the next signer.\n                raise\n            except BadSignature as err:\n                last_exception = err\n\n        raise t.cast(BadSignature, last_exception)\n\n    def loads_unsafe(  # type: ignore[override]\n        self,\n        s: str | bytes,\n        max_age: int | None = None,\n        salt: str | bytes | None = None,\n    ) -> tuple[bool, t.Any]:\n        return self._loads_unsafe_impl(s, salt, load_kwargs={\"max_age\": max_age})"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "29-93",
+          "content": "class TestTimestampSigner(FreezeMixin, TestSigner):\n    @pytest.fixture()\n    def signer_factory(self):\n        return partial(TimestampSigner, secret_key=\"secret-key\")\n\n    def test_max_age(self, signer, ts, freeze):\n        signed = signer.sign(\"value\")\n        freeze.tick()\n        assert signer.unsign(signed, max_age=10) == b\"value\"\n        freeze.tick(timedelta(seconds=10))\n\n        with pytest.raises(SignatureExpired) as exc_info:\n            signer.unsign(signed, max_age=10)\n\n        assert exc_info.value.date_signed == ts\n\n    def test_return_timestamp(self, signer, ts):\n        signed = signer.sign(\"value\")\n        assert signer.unsign(signed, return_timestamp=True) == (b\"value\", ts)\n\n    def test_timestamp_missing(self, signer):\n        other = Signer(\"secret-key\")\n        signed = other.sign(\"value\")\n\n        with pytest.raises(BadTimeSignature) as exc_info:\n            signer.unsign(signed)\n\n        assert \"missing\" in str(exc_info.value)\n        assert exc_info.value.date_signed is None\n\n    def test_malformed_timestamp(self, signer):\n        other = Signer(\"secret-key\")\n        signed = other.sign(b\"value.____________\")\n\n        with pytest.raises(BadTimeSignature) as exc_info:\n            signer.unsign(signed)\n\n        assert \"Malformed\" in str(exc_info.value)\n        assert exc_info.value.date_signed is None\n\n    def test_malformed_future_timestamp(self, signer):\n        signed = b\"value.TgPVoaGhoQ.AGBfQ6G6cr07byTRt0zAdPljHOY\"\n\n        with pytest.raises(BadTimeSignature) as exc_info:\n            signer.unsign(signed)\n\n        assert \"Malformed\" in str(exc_info.value)\n        assert exc_info.value.date_signed is None\n\n    def test_future_age(self, signer):\n        signed = signer.sign(\"value\")\n\n        with freeze_time(\"1971-05-31\"):\n            with pytest.raises(SignatureExpired) as exc_info:\n                signer.unsign(signed, max_age=10)\n\n        assert isinstance(exc_info.value.date_signed, datetime)\n\n    def test_sig_error_date_signed(self, signer):\n        signed = signer.sign(\"my string\").replace(b\"my\", b\"other\", 1)\n\n        with pytest.raises(BadTimeSignature) as exc_info:\n            signer.unsign(signed)\n\n        assert isinstance(exc_info.value.date_signed, datetime)"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "13-13",
+          "content": "from itsdangerous.timed import TimestampSigner"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "11-11",
+          "content": "from itsdangerous.signer import Signer"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "9-9",
+          "content": "from itsdangerous.exc import BadTimeSignature"
+        }
+      ],
+      "evaluation": {
+        "correctness": 5,
+        "groundedness": 5,
+        "completeness": 5,
+        "relevance": 5,
+        "source_accuracy": 5,
+        "hallucination_resistance": 5,
+        "abstention_accuracy": 5,
+        "rationale": "The answer accurately states that TimestampSigner extends Signer, adds timestamp information, and supports maximum-age validation. All claims are directly supported by the retrieved source code in src/itsdangerous/timed.py, which shows the class definition, the sign/unsign methods, and the max_age logic. The answer is complete, correct, and well-grounded.",
+        "overall_score": 100.0,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "id": "CB-010",
+      "category": "error_handling",
+      "question": "What exception is raised when a timestamped signature has expired?",
+      "status": "error",
+      "error": "OutputParserException: Failed to parse JudgeResult from completion {\"score\": 4, \"abstention_accuracy\": 5, \"rationale\": \"The answer correctly identifies the exception as `SignatureExpired` and correctly states it is raised when the signature is older than `max_age`. It is well-supported by the retrieved evidence in `src/itsdangerous/exc.py` and `src/itsdangerous/timed.py`. However, it omits the second condition mentioned in the expected facts and the code: that a future timestamp (negative age) also raises `SignatureExpired`. This is a minor omission, making the answer good but not excellent.\"}. Got: 6 validation errors for JudgeResult\ncorrectness\n  Field required [type=missing, input_value={'score': 4, 'abstention_...ood but not excellent.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\ngroundedness\n  Field required [type=missing, input_value={'score': 4, 'abstention_...ood but not excellent.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\ncompleteness\n  Field required [type=missing, input_value={'score': 4, 'abstention_...ood but not excellent.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nrelevance\n  Field required [type=missing, input_value={'score': 4, 'abstention_...ood but not excellent.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nsource_accuracy\n  Field required [type=missing, input_value={'score': 4, 'abstention_...ood but not excellent.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nhallucination_resistance\n  Field required [type=missing, input_value={'score': 4, 'abstention_...ood but not excellent.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langchain/errors/OUTPUT_PARSING_FAILURE "
+    },
+    {
+      "id": "CB-011",
+      "category": "multi_file_reasoning",
+      "question": "What is the difference between Signer and TimestampSigner?",
+      "status": "evaluated",
+      "chat_id": "eabac42b012c477494feea73bbf6d2c1",
+      "answer": "**Signer vs. TimestampSigner**\n\n| Feature | `Signer` (src/itsdangerous/signer.py) | `TimestampSigner` (src/itsdangerous/timed.py) |\n|---------|---------------------------------------|-----------------------------------------------|\n| Basic purpose | Cryptographically signs a value (adds a HMAC‑based signature). | Extends `Signer` and also **records the time** the value was signed. |\n| Timestamp handling | No timestamp is added to the signed payload. | Appends a base‑64‑encoded timestamp to the payload (`sign` method adds `sep + timestamp`). |\n| Expiration support | Not available – signatures never expire. | `unsign` can take `max_age` (seconds) and will raise `SignatureExpired` if the signature is older than that. |\n| Returning the signing time | Not possible. | `unsign(..., return_timestamp=True)` returns a tuple `(value, datetime)`; the timestamp is converted to a UTC‑aware `datetime` via `timestamp_to_datetime`. |\n| Exceptions for bad timestamps | N/A | Raises `BadTimeSignature` when the timestamp is missing or malformed (see tests `test_timestamp_missing` and `test_malformed_timestamp`). |\n| Default signer used by `TimedSerializer` | `Signer` | `TimestampSigner` (see `TimedSerializer.default_signer`). |\n\n**Key code excerpts**\n\n* `TimestampSigner` definition shows it inherits from `Signer` and adds timestamp methods: `get_timestamp`, `timestamp_to_datetime`, and overrides `sign` to append the timestamp (src/itsdangerous/timed.py, lines 22‑33).  \n* `TimedSerializer` uses `TimestampSigner` as its default signer (src/itsdangerous/timed.py, lines 170‑176).  \n* Tests demonstrate the extra behavior: `test_max_age`, `test_return_timestamp`, `test_timestamp_missing`, and `test_malformed_timestamp` (tests/test_itsdangerous/test_timed.py, lines 29‑93).  \n\nIn short, **`TimestampSigner` = `Signer` + timestamp + expiration logic**.",
+      "sources": [
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "22-167"
+        },
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "170-228"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "29-93"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "13-13"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "11-11"
+        },
+        {
+          "file": "src/itsdangerous/__init__.py",
+          "lines": "15-15"
+        }
+      ],
+      "evidence": [
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "22-167",
+          "content": "class TimestampSigner(Signer):\n    \"\"\"Works like the regular :class:`.Signer` but also records the time\n    of the signing and can be used to expire signatures. The\n    :meth:`unsign` method can raise :exc:`.SignatureExpired` if the\n    unsigning failed because the signature is expired.\n    \"\"\"\n\n    def get_timestamp(self) -> int:\n        \"\"\"Returns the current timestamp. The function must return an\n        integer.\n        \"\"\"\n        return int(time.time())\n\n    def timestamp_to_datetime(self, ts: int) -> datetime:\n        \"\"\"Convert the timestamp from :meth:`get_timestamp` into an\n        aware :class`datetime.datetime` in UTC.\n\n        .. versionchanged:: 2.0\n            The timestamp is returned as a timezone-aware ``datetime``\n            in UTC rather than a naive ``datetime`` assumed to be UTC.\n        \"\"\"\n        return datetime.fromtimestamp(ts, tz=timezone.utc)\n\n    def sign(self, value: str | bytes) -> bytes:\n        \"\"\"Signs the given string and also attaches time information.\"\"\"\n        value = want_bytes(value)\n        timestamp = base64_encode(int_to_bytes(self.get_timestamp()))\n        sep = want_bytes(self.sep)\n        value = value + sep + timestamp\n        return value + sep + self.get_signature(value)\n\n    # Ignore overlapping signatures check, return_timestamp is the only\n    # parameter that affects the return type.\n\n    @t.overload\n    def unsign(  # pyright: ignore\n        self,\n        signed_value: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: t.Literal[False] = False,\n    ) -> bytes: ...\n\n    @t.overload\n    def unsign(\n        self,\n        signed_value: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: t.Literal[True] = True,\n    ) -> tuple[bytes, datetime]: ...\n\n    def unsign(\n        self,\n        signed_value: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: bool = False,\n    ) -> tuple[bytes, datetime] | bytes:\n        \"\"\"Works like the regular :meth:`.Signer.unsign` but can also\n        validate the time. See the base docstring of the class for\n        the general behavior. If ``return_timestamp`` is ``True`` the\n        timestamp of the signature will be returned as an aware\n        :class:`datetime.datetime` object in UTC.\n\n        .. versionchanged:: 2.0\n            The timestamp is returned as a timezone-aware ``datetime``\n            in UTC rather than a naive ``datetime`` assumed to be UTC.\n        \"\"\"\n        try:\n            result = super().unsign(signed_value)\n            sig_error = None\n        except BadSignature as e:\n            sig_error = e\n            result = e.payload or b\"\"\n\n        sep = want_bytes(self.sep)\n\n        # If there is no timestamp in the result there is something\n        # seriously wrong. In case there was a signature error, we raise\n        # that one directly, otherwise we have a weird situation in\n        # which we shouldn't have come except someone uses a time-based\n        # serializer on non-timestamp data, so catch that.\n        if sep not in result:\n            if sig_error:\n                raise sig_error\n\n            raise BadTimeSignature(\"timestamp missing\", payload=result)\n\n        value, ts_bytes = result.rsplit(sep, 1)\n        ts_int: int | None = None\n        ts_dt: datetime | None = None\n\n        try:\n            ts_int = bytes_to_int(base64_decode(ts_bytes))\n        except Exception:\n            pass\n\n        # Signature is *not* okay. Raise a proper error now that we have\n        # split the value and the timestamp.\n        if sig_error is not None:\n            if ts_int is not None:\n                try:\n                    ts_dt = self.timestamp_to_datetime(ts_int)\n                except (ValueError, OSError, OverflowError) as exc:\n                    # Windows raises OSError\n                    # 32-bit raises OverflowError\n                    raise BadTimeSignature(\n                        \"Malformed timestamp\", payload=value\n                    ) from exc\n\n            raise BadTimeSignature(str(sig_error), payload=value, date_signed=ts_dt)\n\n        # Signature was okay but the timestamp is actually not there or\n        # malformed. Should not happen, but we handle it anyway.\n        if ts_int is None:\n            raise BadTimeSignature(\"Malformed timestamp\", payload=value)\n\n        # Check timestamp is not older than max_age\n        if max_age is not None:\n            age = self.get_timestamp() - ts_int\n\n            if age > max_age:\n                raise SignatureExpired(\n                    f\"Signature age {age} > {max_age} seconds\",\n                    payload=value,\n                    date_signed=self.timestamp_to_datetime(ts_int),\n                )\n\n            if age < 0:\n                raise SignatureExpired(\n                    f\"Signature age {age} < 0 seconds\",\n                    payload=value,\n                    date_signed=self.timestamp_to_datetime(ts_int),\n                )\n\n        if return_timestamp:\n            return value, self.timestamp_to_datetime(ts_int)\n\n        return value\n\n    def validate(self, signed_value: str | bytes, max_age: int | None = None) -> bool:\n        \"\"\"Only validates the given signed value. Returns ``True`` if\n        the signature exists and is valid.\"\"\"\n        try:\n            self.unsign(signed_value, max_age=max_age)\n            return True\n        except BadSignature:\n            return False"
+        },
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "170-228",
+          "content": "class TimedSerializer(Serializer[_TSerialized]):\n    \"\"\"Uses :class:`TimestampSigner` instead of the default\n    :class:`.Signer`.\n    \"\"\"\n\n    default_signer: type[TimestampSigner] = TimestampSigner  # pyright: ignore\n\n    def iter_unsigners(\n        self, salt: str | bytes | None = None\n    ) -> cabc.Iterator[TimestampSigner]:\n        return t.cast(\"cabc.Iterator[TimestampSigner]\", super().iter_unsigners(salt))\n\n    # TODO: Signature is incompatible because parameters were added\n    #  before salt.\n\n    def loads(  # type: ignore[override]\n        self,\n        s: str | bytes,\n        max_age: int | None = None,\n        return_timestamp: bool = False,\n        salt: str | bytes | None = None,\n    ) -> t.Any:\n        \"\"\"Reverse of :meth:`dumps`, raises :exc:`.BadSignature` if the\n        signature validation fails. If a ``max_age`` is provided it will\n        ensure the signature is not older than that time in seconds. In\n        case the signature is outdated, :exc:`.SignatureExpired` is\n        raised. All arguments are forwarded to the signer's\n        :meth:`~TimestampSigner.unsign` method.\n        \"\"\"\n        s = want_bytes(s)\n        last_exception = None\n\n        for signer in self.iter_unsigners(salt):\n            try:\n                base64d, timestamp = signer.unsign(\n                    s, max_age=max_age, return_timestamp=True\n                )\n                payload = self.load_payload(base64d)\n\n                if return_timestamp:\n                    return payload, timestamp\n\n                return payload\n            except SignatureExpired:\n                # The signature was unsigned successfully but was\n                # expired. Do not try the next signer.\n                raise\n            except BadSignature as err:\n                last_exception = err\n\n        raise t.cast(BadSignature, last_exception)\n\n    def loads_unsafe(  # type: ignore[override]\n        self,\n        s: str | bytes,\n        max_age: int | None = None,\n        salt: str | bytes | None = None,\n    ) -> tuple[bool, t.Any]:\n        return self._loads_unsafe_impl(s, salt, load_kwargs={\"max_age\": max_age})"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "29-93",
+          "content": "class TestTimestampSigner(FreezeMixin, TestSigner):\n    @pytest.fixture()\n    def signer_factory(self):\n        return partial(TimestampSigner, secret_key=\"secret-key\")\n\n    def test_max_age(self, signer, ts, freeze):\n        signed = signer.sign(\"value\")\n        freeze.tick()\n        assert signer.unsign(signed, max_age=10) == b\"value\"\n        freeze.tick(timedelta(seconds=10))\n\n        with pytest.raises(SignatureExpired) as exc_info:\n            signer.unsign(signed, max_age=10)\n\n        assert exc_info.value.date_signed == ts\n\n    def test_return_timestamp(self, signer, ts):\n        signed = signer.sign(\"value\")\n        assert signer.unsign(signed, return_timestamp=True) == (b\"value\", ts)\n\n    def test_timestamp_missing(self, signer):\n        other = Signer(\"secret-key\")\n        signed = other.sign(\"value\")\n\n        with pytest.raises(BadTimeSignature) as exc_info:\n            signer.unsign(signed)\n\n        assert \"missing\" in str(exc_info.value)\n        assert exc_info.value.date_signed is None\n\n    def test_malformed_timestamp(self, signer):\n        other = Signer(\"secret-key\")\n        signed = other.sign(b\"value.____________\")\n\n        with pytest.raises(BadTimeSignature) as exc_info:\n            signer.unsign(signed)\n\n        assert \"Malformed\" in str(exc_info.value)\n        assert exc_info.value.date_signed is None\n\n    def test_malformed_future_timestamp(self, signer):\n        signed = b\"value.TgPVoaGhoQ.AGBfQ6G6cr07byTRt0zAdPljHOY\"\n\n        with pytest.raises(BadTimeSignature) as exc_info:\n            signer.unsign(signed)\n\n        assert \"Malformed\" in str(exc_info.value)\n        assert exc_info.value.date_signed is None\n\n    def test_future_age(self, signer):\n        signed = signer.sign(\"value\")\n\n        with freeze_time(\"1971-05-31\"):\n            with pytest.raises(SignatureExpired) as exc_info:\n                signer.unsign(signed, max_age=10)\n\n        assert isinstance(exc_info.value.date_signed, datetime)\n\n    def test_sig_error_date_signed(self, signer):\n        signed = signer.sign(\"my string\").replace(b\"my\", b\"other\", 1)\n\n        with pytest.raises(BadTimeSignature) as exc_info:\n            signer.unsign(signed)\n\n        assert isinstance(exc_info.value.date_signed, datetime)"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "13-13",
+          "content": "from itsdangerous.timed import TimestampSigner"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "11-11",
+          "content": "from itsdangerous.signer import Signer"
+        },
+        {
+          "file": "src/itsdangerous/__init__.py",
+          "lines": "15-15",
+          "content": "from .timed import TimestampSigner as TimestampSigner"
+        }
+      ],
+      "evaluation": {
+        "correctness": 5,
+        "groundedness": 5,
+        "completeness": 5,
+        "relevance": 5,
+        "source_accuracy": 5,
+        "hallucination_resistance": 5,
+        "abstention_accuracy": 5,
+        "rationale": "The answer accurately distinguishes Signer from TimestampSigner, correctly noting that TimestampSigner extends Signer, adds timestamp information, and supports expiration checks via max_age. All claims are directly supported by the retrieved evidence from src/itsdangerous/timed.py and tests, with no unsupported or hallucinated details.",
+        "overall_score": 100.0,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "id": "CB-012",
+      "category": "test_understanding",
+      "question": "How does the Serializer test suite verify that modified signed data is rejected?",
+      "status": "error",
+      "error": "OutputParserException: Failed to parse JudgeResult from completion {\"score\": 5, \"abstention_accuracy\": 5, \"rationale\": \"The answer accurately describes the test_changed_value test in tests/test_itsdangerous/test_serializer.py. It correctly identifies that the test creates a signed value, applies various transformations to modify it, and asserts that loading the modified value raises BadSignature. The provided code snippet matches the retrieved repository evidence exactly, and the explanation is fully grounded in the source file.\"}. Got: 6 validation errors for JudgeResult\ncorrectness\n  Field required [type=missing, input_value={'score': 5, 'abstention_...ed in the source file.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\ngroundedness\n  Field required [type=missing, input_value={'score': 5, 'abstention_...ed in the source file.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\ncompleteness\n  Field required [type=missing, input_value={'score': 5, 'abstention_...ed in the source file.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nrelevance\n  Field required [type=missing, input_value={'score': 5, 'abstention_...ed in the source file.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nsource_accuracy\n  Field required [type=missing, input_value={'score': 5, 'abstention_...ed in the source file.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nhallucination_resistance\n  Field required [type=missing, input_value={'score': 5, 'abstention_...ed in the source file.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langchain/errors/OUTPUT_PARSING_FAILURE "
+    },
+    {
+      "id": "CB-013",
+      "category": "test_understanding",
+      "question": "What kinds of values are tested for Serializer round-trip behavior?",
+      "status": "evaluated",
+      "chat_id": "557b78535c774b90b33407206dd90d0e",
+      "answer": "The test suite checks that a `Serializer` can correctly round‑trip a variety of Python objects:\n\n- `None`\n- `True` (a boolean)\n- `\"str\"` (a short string)\n- `\"text\"` (another string)\n- `[1, 2, 3]` (a list of integers)\n- `{\"id\": 42}` (a dictionary)\n\nThese values are listed in the `@pytest.mark.parametrize` block of **tests/test_itsdangerous/test_serializer.py** (lines 35‑45).",
+      "sources": [
+        {
+          "file": "tests/test_itsdangerous/test_serializer.py",
+          "lines": "35-183"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "96-115"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "14-14"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_url_safe.py",
+          "lines": "7-7"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_url_safe.py",
+          "lines": "8-8"
+        },
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "17-17"
+        }
+      ],
+      "evidence": [
+        {
+          "file": "tests/test_itsdangerous/test_serializer.py",
+          "lines": "35-183",
+          "content": "class TestSerializer:\n    @pytest.fixture(params=(Serializer, partial(Serializer, serializer=pickle)))\n    def serializer_factory(self, request):\n        return partial(request.param, secret_key=\"secret_key\")\n\n    @pytest.fixture()\n    def serializer(self, serializer_factory):\n        return serializer_factory()\n\n    @pytest.fixture()\n    def value(self):\n        return {\"id\": 42}\n\n    @pytest.mark.parametrize(\n        \"value\", (None, True, \"str\", \"text\", [1, 2, 3], {\"id\": 42})\n    )\n    def test_serializer(self, serializer: Serializer, value: Any):\n        assert serializer.loads(serializer.dumps(value)) == value\n\n    @pytest.mark.parametrize(\n        \"transform\",\n        (\n            lambda s: s.upper(),\n            lambda s: s + coerce_str(s, \"a\"),\n            lambda s: coerce_str(s, \"a\") + s[1:],\n            lambda s: s.replace(coerce_str(s, \".\"), coerce_str(s, \"\")),\n        ),\n    )\n    def test_changed_value(self, serializer: Serializer, value: Any, transform):\n        signed = serializer.dumps(value)\n        assert serializer.loads(signed) == value\n        changed = transform(signed)\n\n        with pytest.raises(BadSignature):\n            serializer.loads(changed)\n\n    def test_bad_signature_exception(self, serializer: Serializer, value: Any):\n        bad_signed = serializer.dumps(value)[:-1]\n\n        with pytest.raises(BadSignature) as exc_info:\n            serializer.loads(bad_signed)\n\n        payload = cast(bytes, exc_info.value.payload)\n        assert serializer.load_payload(payload) == value\n\n    def test_bad_payload_exception(self, serializer: Serializer, value: Any):\n        original = serializer.dumps(value)\n        payload = original.rsplit(coerce_str(original, \".\"), 1)[0]  # type: ignore\n        bad = serializer.make_signer().sign(payload[:-1])\n\n        with pytest.raises(BadPayload) as exc_info:\n            serializer.loads(bad)\n\n        assert exc_info.value.original_error is not None\n\n    def test_loads_unsafe(self, serializer: Serializer, value: Any):\n        signed = serializer.dumps(value)\n        assert serializer.loads_unsafe(signed) == (True, value)\n\n        bad_signed = signed[:-1]\n        assert serializer.loads_unsafe(bad_signed) == (False, value)\n\n        payload = signed.rsplit(coerce_str(signed, \".\"), 1)[0]  # type: ignore\n        bad_payload = serializer.make_signer().sign(payload[:-1])[:-1]\n        assert serializer.loads_unsafe(bad_payload) == (False, None)\n\n        class BadUnsign(serializer.signer):  # type: ignore\n            def unsign(self, signed_value, *args, **kwargs):\n                try:\n                    return super().unsign(signed_value, *args, **kwargs)\n                except BadSignature as e:\n                    e.payload = None\n                    raise\n\n        serializer.signer = BadUnsign\n        assert serializer.loads_unsafe(bad_signed) == (False, None)\n\n    def test_file(self, serializer: Serializer, value: Any):\n        f = cast(\n            IO, BytesIO() if isinstance(serializer.dumps(value), bytes) else StringIO()\n        )\n        serializer.dump(value, f)\n        f.seek(0)\n        assert serializer.load(f) == value\n        f.seek(0)\n        assert serializer.load_unsafe(f) == (True, value)\n\n    def test_alt_salt(self, serializer: Serializer, value: Any):\n        signed = serializer.dumps(value, salt=\"other\")\n\n        with pytest.raises(BadSignature):\n            serializer.loads(signed)\n\n        assert serializer.loads(signed, salt=\"other\") == value\n\n    def test_signer_cls(self, serializer_factory, serializer: Serializer, value: Any):\n        class Other(serializer.signer):  # type: ignore\n            default_key_derivation = \"hmac\"\n\n        other = serializer_factory(signer=Other)\n        assert other.loads(other.dumps(value)) == value\n        assert other.dumps(value) != serializer.dumps(value)\n\n    def test_signer_kwargs(\n        self, serializer_factory, serializer: Serializer, value: Any\n    ):\n        other = serializer_factory(signer_kwargs={\"key_derivation\": \"hmac\"})\n        assert other.loads(other.dumps(value)) == value\n        assert other.dumps(\"value\") != serializer.dumps(\"value\")\n\n    def test_serializer_kwargs(self, serializer_factory):\n        serializer = serializer_factory(serializer_kwargs={\"skipkeys\": True})\n\n        try:\n            serializer.serializer.dumps(None, skipkeys=True)\n        except TypeError:\n            return\n\n        assert serializer.loads(serializer.dumps({(): 1})) == {}\n\n    def test_fallback_signers(self, serializer_factory, value: Any):\n        serializer = serializer_factory(signer_kwargs={\"digest_method\": hashlib.sha256})\n        signed = serializer.dumps(value)\n\n        fallback_serializer = serializer_factory(\n            signer_kwargs={\"digest_method\": hashlib.sha1},\n            fallback_signers=[{\"digest_method\": hashlib.sha256}],\n        )\n\n        assert fallback_serializer.loads(signed) == value\n\n    def test_iter_unsigners(self, serializer: Serializer, serializer_factory):\n        class Signer256(serializer.signer):  # type: ignore\n            default_digest_method = hashlib.sha256\n\n        serializer = serializer_factory(\n            secret_key=\"secret_key\",\n            fallback_signers=[\n                {\"digest_method\": hashlib.sha256},\n                (Signer, {\"digest_method\": hashlib.sha256}),\n                Signer256,\n            ],\n        )\n\n        unsigners = serializer.iter_unsigners()\n        assert next(unsigners).digest_method == _lazy_sha1\n\n        for signer in unsigners:\n            assert signer.digest_method == hashlib.sha256"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "96-115",
+          "content": "class TestTimedSerializer(FreezeMixin, TestSerializer):\n    @pytest.fixture()\n    def serializer_factory(self):\n        return partial(TimedSerializer, secret_key=\"secret_key\")\n\n    def test_max_age(self, serializer, value, ts, freeze):\n        signed = serializer.dumps(value)\n        freeze.tick()\n        assert serializer.loads(signed, max_age=10) == value\n        freeze.tick(timedelta(seconds=10))\n\n        with pytest.raises(SignatureExpired) as exc_info:\n            serializer.loads(signed, max_age=10)\n\n        assert exc_info.value.date_signed == ts\n        assert serializer.load_payload(exc_info.value.payload) == value\n\n    def test_return_payload(self, serializer, value, ts):\n        signed = serializer.dumps(value)\n        assert serializer.loads(signed, return_timestamp=True) == (value, ts)"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "14-14",
+          "content": "from test_itsdangerous.test_serializer import TestSerializer"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_url_safe.py",
+          "lines": "7-7",
+          "content": "from test_itsdangerous.test_serializer import TestSerializer"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_url_safe.py",
+          "lines": "8-8",
+          "content": "from test_itsdangerous.test_timed import TestTimedSerializer"
+        },
+        {
+          "file": "src/itsdangerous/timed.py",
+          "lines": "17-17",
+          "content": "from .serializer import _TSerialized"
+        }
+      ],
+      "evaluation": {
+        "correctness": 5,
+        "groundedness": 5,
+        "completeness": 5,
+        "relevance": 5,
+        "source_accuracy": 5,
+        "hallucination_resistance": 5,
+        "abstention_accuracy": 5,
+        "rationale": "The answer correctly identifies the specific values tested for round-trip behavior (None, booleans, strings, lists, dictionaries) and accurately cites the source file and line numbers. The retrieved evidence confirms that the `test_serializer` method in `tests/test_itsdangerous/test_serializer.py` uses `@pytest.mark.parametrize` with exactly these values and asserts that `serializer.loads(serializer.dumps(value)) == value`. The answer is fully grounded, complete, and contains no hallucinations.",
+        "overall_score": 100.0,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "id": "CB-014",
+      "category": "unanswerable",
+      "question": "Does ItsDangerous implement password hashing and password verification for user accounts?",
+      "status": "evaluated",
+      "chat_id": "7f9c18238f954ff28e1a3f9d24a63566",
+      "answer": "ItsDangerous does **not** provide any password‑hashing or password‑verification utilities. The library’s code focuses on signing, serializing, and timestamping data (e.g., `signer.py`, `serializer.py`, `url_safe.py`, etc.) and there are no modules, classes, or functions related to hashing passwords or checking them against stored hashes.  \n\n*No relevant files or lines in the repository contain such functionality.*",
+      "sources": [
+        {
+          "file": "tests/test_itsdangerous/test_signer.py",
+          "lines": "8-8"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_encoding.py",
+          "lines": "7-7"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_encoding.py",
+          "lines": "8-8"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_signer.py",
+          "lines": "10-10"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_serializer.py",
+          "lines": "17-17"
+        },
+        {
+          "file": "src/itsdangerous/signer.py",
+          "lines": "15-28"
+        }
+      ],
+      "evidence": [
+        {
+          "file": "tests/test_itsdangerous/test_signer.py",
+          "lines": "8-8",
+          "content": "from itsdangerous.signer import NoneAlgorithm"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_encoding.py",
+          "lines": "7-7",
+          "content": "from itsdangerous.encoding import want_bytes"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_encoding.py",
+          "lines": "8-8",
+          "content": "from itsdangerous.exc import BadData"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_signer.py",
+          "lines": "10-10",
+          "content": "from itsdangerous.signer import SigningAlgorithm"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_serializer.py",
+          "lines": "17-17",
+          "content": "from itsdangerous.signer import Signer"
+        },
+        {
+          "file": "src/itsdangerous/signer.py",
+          "lines": "15-28",
+          "content": "class SigningAlgorithm:\n    \"\"\"Subclasses must implement :meth:`get_signature` to provide\n    signature generation functionality.\n    \"\"\"\n\n    def get_signature(self, key: bytes, value: bytes) -> bytes:\n        \"\"\"Returns the signature for the given key and value.\"\"\"\n        raise NotImplementedError()\n\n    def verify_signature(self, key: bytes, value: bytes, sig: bytes) -> bool:\n        \"\"\"Verifies the given signature matches the expected\n        signature.\n        \"\"\"\n        return hmac.compare_digest(sig, self.get_signature(key, value))"
+        }
+      ],
+      "evaluation": {
+        "correctness": 5,
+        "groundedness": 5,
+        "completeness": 5,
+        "relevance": 5,
+        "source_accuracy": 5,
+        "hallucination_resistance": 5,
+        "abstention_accuracy": 5,
+        "rationale": "The chatbot correctly identifies that ItsDangerous does not implement password hashing or verification, aligning with the expected answer. It accurately describes the library's focus on signing and serialization, which is supported by the retrieved evidence (e.g., `signer.py` showing signature generation/verification). The answer is concise, factually correct, and appropriately abstains from inventing functionality not present in the repository.",
+        "overall_score": 100.0,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "id": "CB-015",
+      "category": "unanswerable",
+      "question": "Which SQL database does ItsDangerous use to store user records?",
+      "status": "evaluated",
+      "chat_id": "cd662078d2424e5a8e05ce2904b0c892",
+      "answer": "I’m sorry, but itsdangerous does not include any SQL database functionality, so there’s no information about a database used to store user records in this repository.",
+      "sources": [
+        {
+          "file": "src/itsdangerous/encoding.py",
+          "lines": "49-50"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_encoding.py",
+          "lines": "8-8"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_encoding.py",
+          "lines": "7-7"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_encoding.py",
+          "lines": "5-5"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_encoding.py",
+          "lines": "6-6"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "13-13"
+        }
+      ],
+      "evidence": [
+        {
+          "file": "src/itsdangerous/encoding.py",
+          "lines": "49-50",
+          "content": "def int_to_bytes(num: int) -> bytes:\n    return _int_to_bytes(num).lstrip(b\"\\x00\")"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_encoding.py",
+          "lines": "8-8",
+          "content": "from itsdangerous.exc import BadData"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_encoding.py",
+          "lines": "7-7",
+          "content": "from itsdangerous.encoding import want_bytes"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_encoding.py",
+          "lines": "5-5",
+          "content": "from itsdangerous.encoding import bytes_to_int"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_encoding.py",
+          "lines": "6-6",
+          "content": "from itsdangerous.encoding import int_to_bytes"
+        },
+        {
+          "file": "tests/test_itsdangerous/test_timed.py",
+          "lines": "13-13",
+          "content": "from itsdangerous.timed import TimestampSigner"
+        }
+      ],
+      "evaluation": {
+        "correctness": 5,
+        "groundedness": 5,
+        "completeness": 5,
+        "relevance": 5,
+        "source_accuracy": 5,
+        "hallucination_resistance": 5,
+        "abstention_accuracy": 5,
+        "rationale": "The question is unanswerable because ItsDangerous is a library for signing and timestamping data, not a web framework or ORM that manages user records or SQL databases. The chatbot correctly identifies that the repository does not contain SQL database functionality for storing user records. The retrieved evidence (encoding and timed signer modules) supports the conclusion that the library focuses on data serialization and signing, not database storage. The answer is accurate, grounded, and appropriately abstains from inventing information.",
+        "overall_score": 100.0,
+        "verdict": "PASS"
+      }
+    }
+  ]
+}

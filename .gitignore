@@ -40,3 +40,8 @@ build.log
 # local databases
 *.db
 *.db-*
+
+
+backend.log
+eval/run.log
+eval/chatbot/results/results.json

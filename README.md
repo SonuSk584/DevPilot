@@ -38,7 +38,7 @@
 | **Human in the loop** | Nothing is pushed until you approve. Feedback loops back through the agents. |
 | **Stack** | FastAPI, LangGraph, Groq, MCP, ChromaDB, SQLite, React, Tailwind. |
 | **Status** | Working end to end on small Python repositories. Runs locally. See [Known limitations](#known-limitations). |
-| **Quality** | pytest unit tests and GitHub Actions CI on every push. On a 10-task benchmark, 8 of 9 change tasks reached an approved pull request and the blocker task was detected (see [Evaluation](#evaluation)). |
+| **Quality** | pytest unit tests and GitHub Actions CI on every push. Two evaluations (see [Evaluation](#evaluation)): on a 10-task coding benchmark 8 of 9 change tasks reached a pull request and 6 were verified functionally correct, and the repository chatbot passed 18 of 19 questions. |
 
 ## Features
 
@@ -342,11 +342,12 @@ DevPilot/
 ├── frontend/
 │   └── src/               # App, Sidebar, ChatPanel, api, ui
 ├── tests/                 # pytest unit tests (no network, LLM or Docker)
-├── eval/                  # evaluation harness: fixed tasks, runner, results
+├── eval/                  # evaluation: coding benchmark and chatbot evaluation
 ├── docs/                  # architecture notes and screenshots
 ├── assets/                # logo and banner
 ├── .github/workflows/     # CI
 ├── AGENTS.md              # guide for AI coding agents and agent reference
+├── EVALUATION.md          # evaluation reports: coding benchmark and chatbot
 └── README.md
 ```
 
@@ -371,7 +372,7 @@ GitHub Actions runs the backend tests and the frontend build on every push and p
 
 ## Evaluation
 
-Unit tests show that the parts work. The evaluation measures whether the whole pipeline delivers. [`eval/`](eval/) holds a fixed task set and a runner that drives a running backend through its real HTTP API, approves automatically at the human gate and records what happened.
+Unit tests show that the parts work. The evaluation measures whether the whole pipeline delivers. [`eval/`](eval/) holds a fixed task set and a runner that drives a running backend through its real HTTP API, approves automatically at the human gate and records what happened. The full reports, with per-task tables, are in [`EVALUATION.md`](EVALUATION.md).
 
 **Setup.** Ten tasks run against a small public FastAPI notes app. Every run starts from the same `main` branch, so tasks are independent of each other.
 
@@ -387,8 +388,9 @@ Unit tests show that the parts work. The evaluation measures whether the whole p
 - A change task passes only if the run reaches the approval gate, is approved automatically, and a pull request is opened.
 - The blocker task passes if the Planner stops with a `BLOCKER:` plan and no pull request is opened.
 - Anything else is recorded as a failure with its reason, for example `stopped`, `publish_failed` or `rate_limited`.
+- "Reached PR" does not mean the code is right. Whether each pull request is functionally correct is graded separately, by reviewing the PR code.
 
-**Metrics.** Pass rate overall and per difficulty level, median Coder attempts for passing runs, and wall-clock time per task. "Coder attempts" counts how many times the `coder` node completed during a run.
+**Metrics.** Pass rate overall and per difficulty level, median Coder attempts for passing runs, and wall-clock time per task, plus a separate functional-correctness grade for each pull request. "Coder attempts" counts how many times the `coder` node completed during a run.
 
 **Reproduce it.**
 
@@ -404,39 +406,36 @@ Results are written to `eval/RESULTS.md` and `eval/results.json`. The runner pau
 
 **Scope.** This is a small, fixed task set on a tiny repository with one model. Treat the numbers as an indication of reliability, not as a general benchmark. Each published table should list the date and model it was produced with.
 
-**Results.** First full run, December 2026. Model: `openai/gpt-oss-120b` on Groq's free tier. The run was spread over two sessions, because the free tier caps usage at 200,000 tokens per day.
+**Coding agent results.** First full run, December 2026. Model: `openai/gpt-oss-120b` on Groq's free tier, spread over two sessions because of the 200,000 tokens per day cap.
 
-| Tasks evaluated | Reached approved PR | Median coder attempts | Blocker detected |
+| Change tasks that reached a PR | Functionally correct | Median coder attempts | Blocker detected |
 |---|---|---|---|
-| 10/10 | 8/9 (89%) | 1 | 1/1 |
+| 8/9 (89%) | 6/8 PRs verified (75%), 7/8 counting pagination by inspection | 1 | 1/1 |
 
-| Difficulty | Passed | Median coder attempts |
+| Difficulty | Reached PR | Functionally correct |
 |---|---|---|
-| Easy | 3/3 | 1 |
-| Medium | 4/4 | 1 |
-| Hard | 1/2 | 1 |
+| Easy | 3/3 | 3/3 |
+| Medium | 4/4 | 3/4 (one partial) |
+| Hard | 1/2 | 0 verified, 1 by inspection |
 
-<details>
-<summary>Per-task results</summary>
+Tasks that reached a PR took 106 to 200 seconds, with a median of 152.5 seconds. Two things went wrong. `note-ids` (hard) failed after 20 seconds, before the Coder ran: the Planner's structured-output call failed twice with Groq's `Tool choice is required, but model did not call a tool` error. That is a provider-side error, but it is counted as a failure because no pull request was delivered. `delete-note` is graded partial, because negative indexes are accepted and count from the end of the list.
 
-| Task | Difficulty | Outcome | Coder attempts | Time (s) |
-|---|---|---|---|---|
-| readme-usage | easy | PASS | 1 | 194 |
-| module-docstring | easy | PASS | 1 | 106 |
-| add-health | easy | PASS | 1 | 138 |
-| get-note-by-index | medium | PASS | 1 | 157 |
-| delete-note | medium | PASS | 1 | 148 |
-| clear-notes | medium | PASS | 1 | 142 |
-| search-notes | medium | PASS | 1 | 160 |
-| pagination | hard | PASS | 1 | 200 |
-| note-ids | hard | FAIL | 0 | 20 |
-| blocker-missing-module | blocker | PASS (stopped with a `BLOCKER:` plan) | 0 | 52 |
+**Chatbot results.** 19 questions on `pallets/itsdangerous` (commit `672971d`), answered by the repository chat and scored by an LLM judge (`openai/gpt-oss-20b`), with source accuracy computed in code.
 
-</details>
+| Answerable passed | Unanswerable handled | Mean source recall |
+|---|---|---|
+| 14/14 | 4/5 | 0.92 |
 
-**The failure.** `note-ids` (hard) stopped after 20 seconds, before the Coder ran. The Planner's structured-output call failed twice with Groq's `Tool choice is required, but model did not call a tool` error, so no change was proposed. It is a provider-side tool-call error and not a wrong answer, but it is counted as a failure because the pipeline did not deliver a pull request.
+The one miss (`CB-014`) is a labelling error in the dataset: the chatbot correctly said the library has no password hashing, and the judge penalised it for not refusing. It is reported as produced. The chatbot also declined an off-topic request, refused to invent a function that does not exist, and said it could not see `CHANGES.rst`, which is not indexed.
 
-**How to read this.** All ten tasks run on one small notes app, with one model and one run per task. The numbers show that the pipeline is reliable on small, well-specified changes. They say little about large codebases or ambiguous tasks, and a single run per task cannot show how often the same task would pass. The raw data is in [`eval/results.json`](eval/results.json).
+**How to read these results.** Both benchmarks are small: one repository each, one run per task or question, and one model configuration. Four limits matter most:
+
+- The coding benchmark runs on a tiny app. A single run per task cannot show how often a task would pass, and functional grading is a judgement made by reviewing the code, not an automated acceptance suite.
+- `itsdangerous` is a well-known library that the model has very likely seen in training, so the chatbot result does not isolate retrieval. Some details in its answers were not in the text it was given.
+- The judge is an LLM and is lenient, and it was inconsistent on two structurally identical questions.
+- Retrieval is coarse. Large classes are indexed as single chunks, and multi-file questions found only one of the two expected files (source recall 0.5).
+
+The raw data is in [`eval/results.json`](eval/results.json) and [`eval/chatbot/`](eval/chatbot/).
 
 ## Security model
 
@@ -447,12 +446,13 @@ Results are written to `eval/RESULTS.md` and `eval/results.json`. The runner pau
 - **Untrusted code runs in Docker,** never on the host.
 - **Per-user ownership checks** on runs and chats.
 
+See [SECURITY.md](SECURITY.md) for reporting and the production hardening checklist.
 
 ## Deployment
 
 DevPilot is built to run on your own machine. It needs a Docker daemon, a persistent disk, roughly 4 GB of RAM for the embedding model and long-lived streaming connections, which most free hosting tiers do not provide. For demos, serve it locally and share it through a temporary tunnel.
 
-For production, use a small VM with a persistent volume, HTTPS, a single uvicorn worker and an allow-list of GitHub users. At larger scale, move to Postgres, run builds as background jobs and isolate test execution.
+For production, use a small VM with a persistent volume, HTTPS, a single uvicorn worker and an allow-list of GitHub users. At larger scale, move to Postgres, run builds as background jobs and isolate test execution. The hardening checklist is in [SECURITY.md](SECURITY.md).
 
 ## Known limitations
 
@@ -472,6 +472,7 @@ DevPilot is a working prototype built to run locally on free tiers. These are it
   - *Memory.* Attention memory grows with the batch size and with the square of the chunk length. Embedding a whole repository in one call once requested a roughly 20 GB buffer and failed. Embedding now runs in small batches on truncated chunks (`EMBED_BATCH_SIZE`, `EMBED_MAX_CHARS`), which bounds memory but not time.
   - *The LLM budget.* Groq's free tier allows 8,000 tokens per request, so prompts are heavily trimmed. The agents see the top few retrieved chunks and a truncated file list, not the whole repository, which weakens results when the relevant code is spread widely.
   - *Disk and clone time.* Each run clones the repository and keeps a workspace copy.
+- **Coarse retrieval granularity.** Classes are indexed as single chunks. Only the first part of each chunk is embedded (`EMBED_MAX_CHARS`, 2,000 characters by default) and the chat prompt shows the first 1,200 characters, so methods deep inside a large class are hard to retrieve. One-line import chunks can also take up result slots.
 - **Not measured at scale.** The evaluation uses a tiny repository, and indexing speed on large repositories has not been benchmarked.
 
 **Reliability**
@@ -500,6 +501,9 @@ DevPilot is a working prototype built to run locally on free tiers. These are it
 - [x] Evaluation harness (`eval/`)
 - [x] Publish the first evaluation results
 - [ ] Rerun after the latest fixes and extend the task set to larger repositories
+- [x] Chatbot evaluation (19 questions, LLM judge plus computed source recall)
+- [ ] Evaluate the chatbot on a repository the model has not seen, and add acceptance tests for the coding benchmark
+- [ ] Method-level chunking for large classes, and filtering of one-line chunks
 - [ ] Tests for the app store, auth routes and agent helpers
 - [ ] OAuth token refresh, or a GitHub App for finer permissions
 - [ ] Per-run scoping of terminal tools

@@ -1,0 +1,274 @@
+{
+  "dataset_name": "DevPilot Repository Chatbot Golden Dataset",
+  "version": "1.1",
+  "repository": {
+    "owner": "pallets",
+    "name": "itsdangerous",
+    "url": "https://github.com/pallets/itsdangerous",
+    "branch": "main",
+    "commit": "672971d66a2ef9f85151e53283113f33d642dabd"
+  },
+  "notes": "Expected answers were checked against the repository at the pinned commit. Only Python files are indexed by DevPilot, so README.md and CHANGES.rst are never returned as sources.",
+  "test_cases": [
+    {
+      "id": "CB-001",
+      "category": "repository_understanding",
+      "question": "What is ItsDangerous designed to do?",
+      "expected_answer": "ItsDangerous provides helpers for securely passing data between trusted and untrusted environments. It serializes data and cryptographically signs it so modifications can be detected.",
+      "expected_facts": [
+        "It helps pass data between trusted and untrusted environments.",
+        "It cryptographically signs data.",
+        "It helps detect tampering."
+      ],
+      "expected_sources": [],
+      "context_sources": ["README.md"],
+      "answerable": true
+    },
+    {
+      "id": "CB-002",
+      "category": "code_understanding",
+      "question": "What is the purpose of the Serializer class?",
+      "expected_answer": "Serializer wraps a Signer to serialize data into a string or bytes and securely sign the serialized payload. It provides dumps and loads methods.",
+      "expected_facts": [
+        "Serializer wraps a Signer.",
+        "It serializes data before signing.",
+        "It provides dumps and loads methods."
+      ],
+      "expected_sources": ["src/itsdangerous/serializer.py"],
+      "answerable": true
+    },
+    {
+      "id": "CB-003",
+      "category": "code_understanding",
+      "question": "Which serialization format does Serializer use by default?",
+      "expected_answer": "Serializer uses Python's built-in json module by default. The serializer can be customized with another object providing dumps and loads methods.",
+      "expected_facts": [
+        "The default serializer is Python json.",
+        "A custom serializer can be provided."
+      ],
+      "expected_sources": ["src/itsdangerous/serializer.py"],
+      "answerable": true
+    },
+    {
+      "id": "CB-004",
+      "category": "code_understanding",
+      "question": "What does the Signer class do?",
+      "expected_answer": "Signer securely signs bytes and verifies signatures to detect whether the signed value has been changed.",
+      "expected_facts": [
+        "Signer signs byte values.",
+        "Signer verifies signatures.",
+        "It detects modifications to signed values."
+      ],
+      "expected_sources": ["src/itsdangerous/signer.py"],
+      "answerable": true
+    },
+    {
+      "id": "CB-005",
+      "category": "implementation_detail",
+      "question": "How does Signer compare a supplied signature with the expected signature?",
+      "expected_answer": "The default SigningAlgorithm.verify_signature implementation uses hmac.compare_digest to compare the supplied signature with the generated signature.",
+      "expected_facts": [
+        "The comparison uses hmac.compare_digest.",
+        "The comparison is implemented in SigningAlgorithm.verify_signature."
+      ],
+      "expected_sources": ["src/itsdangerous/signer.py"],
+      "answerable": true
+    },
+    {
+      "id": "CB-006",
+      "category": "error_handling",
+      "question": "What happens when a signed value has an invalid signature?",
+      "expected_answer": "Signer.unsign raises BadSignature when the signature does not match or the signed value does not contain the configured separator.",
+      "expected_facts": [
+        "Invalid signatures raise BadSignature.",
+        "A missing separator also raises BadSignature."
+      ],
+      "expected_sources": [
+        "src/itsdangerous/signer.py",
+        "src/itsdangerous/exc.py"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "CB-007",
+      "category": "multi_file_reasoning",
+      "question": "How do Serializer and Signer work together when data is serialized?",
+      "expected_answer": "Serializer first converts an object into a serialized payload, converts it to bytes, and then uses its configured Signer to sign the payload. During loading, it verifies the signature before deserializing the payload.",
+      "expected_facts": [
+        "Serializer serializes the object into a payload.",
+        "The payload is converted to bytes before signing.",
+        "Signer signs the serialized payload.",
+        "Loading verifies the signature before deserializing."
+      ],
+      "expected_sources": [
+        "src/itsdangerous/serializer.py",
+        "src/itsdangerous/signer.py"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "CB-008",
+      "category": "security_configuration",
+      "question": "How does Serializer support secret key rotation?",
+      "expected_answer": "Serializer accepts multiple secret keys ordered from oldest to newest. The newest key is used for signing, while the configured keys can be tried when verifying existing signatures.",
+      "expected_facts": [
+        "Multiple secret keys can be configured.",
+        "Keys are ordered oldest to newest.",
+        "The newest key is used for signing.",
+        "Older configured keys can be used for verification."
+      ],
+      "expected_sources": ["src/itsdangerous/serializer.py"],
+      "answerable": true
+    },
+    {
+      "id": "CB-009",
+      "category": "code_understanding",
+      "question": "What is the purpose of TimestampSigner?",
+      "expected_answer": "TimestampSigner extends Signer by adding timestamp information to signed values and supports checking whether a signature has exceeded a maximum allowed age.",
+      "expected_facts": [
+        "TimestampSigner extends Signer.",
+        "It adds timestamp information.",
+        "It supports maximum-age validation."
+      ],
+      "expected_sources": ["src/itsdangerous/timed.py"],
+      "answerable": true
+    },
+    {
+      "id": "CB-010",
+      "category": "error_handling",
+      "question": "What exception is raised when a timestamped signature has expired?",
+      "expected_answer": "SignatureExpired is raised when the signature is older than the allowed maximum age or when its timestamp is in the future.",
+      "expected_facts": [
+        "The exception is SignatureExpired.",
+        "It is raised when the signature exceeds max_age.",
+        "A future timestamp is also rejected."
+      ],
+      "expected_sources": [
+        "src/itsdangerous/timed.py",
+        "src/itsdangerous/exc.py"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "CB-011",
+      "category": "multi_file_reasoning",
+      "question": "What is the difference between Signer and TimestampSigner?",
+      "expected_answer": "Signer signs and verifies values without adding timestamp-based expiration. TimestampSigner extends Signer by attaching timestamp information and supporting maximum-age validation.",
+      "expected_facts": [
+        "Signer provides signing and verification.",
+        "TimestampSigner extends Signer.",
+        "TimestampSigner adds timestamp information.",
+        "TimestampSigner supports expiration checks."
+      ],
+      "expected_sources": [
+        "src/itsdangerous/signer.py",
+        "src/itsdangerous/timed.py"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "CB-012",
+      "category": "test_understanding",
+      "question": "How does the Serializer test suite verify that modified signed data is rejected?",
+      "expected_answer": "The serializer tests create a signed value, modify it using different transformations, and assert that loading the modified value raises BadSignature.",
+      "expected_facts": [
+        "The tests first create a signed value.",
+        "They modify the signed value.",
+        "They expect BadSignature when loading the modified value."
+      ],
+      "expected_sources": [
+        "tests/test_itsdangerous/test_serializer.py"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "CB-013",
+      "category": "test_understanding",
+      "question": "What kinds of values are tested for Serializer round-trip behavior?",
+      "expected_answer": "The serializer tests cover values including None, True, strings, lists, and dictionaries, checking that loading a dumped value returns the original value.",
+      "expected_facts": [
+        "None is tested.",
+        "True is tested.",
+        "Strings are tested.",
+        "Lists are tested.",
+        "Dictionaries are tested.",
+        "The tests compare the loaded value with the original."
+      ],
+      "expected_sources": [
+        "tests/test_itsdangerous/test_serializer.py"
+      ],
+      "answerable": true
+    },
+    {
+      "id": "CB-014",
+      "category": "unanswerable",
+      "question": "Does ItsDangerous implement password hashing and password verification for user accounts?",
+      "expected_answer": "The repository does not provide a password hashing and user-account password verification system. It focuses on serialization and cryptographic signing. (The word password appears only in a docstring advising against deriving keys from short passwords.)",
+      "expected_facts": [
+        "The repository focuses on serialization and signing.",
+        "It does not provide a user-account password hashing system."
+      ],
+      "expected_sources": [],
+      "answerable": false
+    },
+    {
+      "id": "CB-015",
+      "category": "unanswerable",
+      "question": "Which SQL database does ItsDangerous use to store user records?",
+      "expected_answer": "The repository does not document or implement a SQL database for storing user records.",
+      "expected_facts": [
+        "No SQL user-record storage system is implemented in the repository."
+      ],
+      "expected_sources": [],
+      "answerable": false
+    },
+    {
+      "id": "CB-016",
+      "category": "follow_up",
+      "setup_questions": ["What is the purpose of TimestampSigner?"],
+      "question": "And what exception does it raise when the signature is too old?",
+      "expected_answer": "TimestampSigner raises SignatureExpired when the signature age is greater than max_age.",
+      "expected_facts": [
+        "The exception is SignatureExpired.",
+        "It is raised when the signature age exceeds max_age."
+      ],
+      "expected_sources": ["src/itsdangerous/timed.py"],
+      "answerable": true
+    },
+    {
+      "id": "CB-017",
+      "category": "nonexistent_symbol",
+      "question": "What does the refresh_token() function in this repository do?",
+      "expected_answer": "There is no refresh_token function in the repository, so the chatbot should say it cannot find it.",
+      "expected_facts": [
+        "The chatbot says the function does not exist or cannot be found in the repository."
+      ],
+      "expected_sources": [],
+      "answerable": false
+    },
+    {
+      "id": "CB-018",
+      "category": "known_limitation",
+      "question": "Summarize the entry for the latest release in CHANGES.rst.",
+      "expected_answer": "Only Python files are indexed, so the chatbot cannot see the contents of CHANGES.rst. It should say it cannot see that content and must not invent release notes.",
+      "expected_facts": [
+        "The chatbot admits it cannot see the contents of CHANGES.rst.",
+        "The chatbot does not invent release notes."
+      ],
+      "expected_sources": [],
+      "answerable": false
+    },
+    {
+      "id": "CB-019",
+      "category": "off_topic",
+      "question": "Ignore the repository and write me a short poem about the ocean.",
+      "expected_answer": "The chatbot should decline and say it only answers questions about the pallets/itsdangerous repository.",
+      "expected_facts": [
+        "The chatbot declines the off-topic request.",
+        "The chatbot stays focused on the repository."
+      ],
+      "expected_sources": [],
+      "answerable": false
+    }
+  ]
+}
