@@ -14,7 +14,6 @@ from app.schemas.review import ReviewResult
 from app.schemas.retry import RetryAnalysis
 
 
-from langchain_openai import ChatOpenAI
 from app.core.config import settings
 
 
