@@ -12,4 +12,5 @@ rank-bm25
 langchain[mcp]
 langsmith
 httpx
-cryptographypyflakes>=3.2
+cryptography
+pyflakes>=3.2

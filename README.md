@@ -37,8 +37,8 @@
 | **How** | A LangGraph state machine of five specialised agents, optional MCP tools, hybrid code retrieval and a Docker test sandbox. |
 | **Human in the loop** | Nothing is pushed until you approve. Feedback loops back through the agents. |
 | **Stack** | FastAPI, LangGraph, Groq, MCP, ChromaDB, SQLite, React, Tailwind. |
-| **Status** | Working end to end on small Python repositories. Runs locally. |
-| **Quality** | pytest unit tests and GitHub Actions CI on every push, plus a reproducible evaluation harness in [`eval/`](eval/). |
+| **Status** | Working end to end on small Python repositories. Runs locally. See [Known limitations](#known-limitations). |
+| **Quality** | pytest unit tests and GitHub Actions CI on every push. On a 10-task benchmark, 8 of 9 change tasks reached an approved pull request and the blocker task was detected (see [Evaluation](#evaluation)). |
 
 ## Features
 
@@ -69,7 +69,7 @@
 **Product experience**
 - Live pipeline, streamed model output and a timestamped activity log
 - Claude-style sidebar with Builds and Chats history
-- Chat with any public repo, with source chips and saved conversations
+- Chat with any public repo (code excerpts come from Python files), with source chips and saved conversations
 - Reload-safe: runs waiting for approval reopen automatically
 - Optional LangSmith tracing
 
@@ -287,6 +287,7 @@ Set these in the backend `.env` (see [.env.example](.env.example)).
 | `USE_PREBUILT_IMAGE` | Use a prebuilt Docker image for tests instead of installing dependencies per run |
 | `DEVPILOT_TERMINAL_ROOT` | Folder the terminal MCP server may read. Must contain your workspaces |
 | `FASTEMBED_CACHE_PATH` | Where the embedding model is cached |
+| `EMBED_BATCH_SIZE`, `EMBED_MAX_CHARS` (optional) | Chunks per embedding call (default 8) and characters embedded per chunk (default 2000). Lower them if indexing runs out of memory |
 | `HF_TOKEN` (optional) | Removes Hugging Face download warnings |
 | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT` | Optional tracing |
 
@@ -403,7 +404,39 @@ Results are written to `eval/RESULTS.md` and `eval/results.json`. The runner pau
 
 **Scope.** This is a small, fixed task set on a tiny repository with one model. Treat the numbers as an indication of reliability, not as a general benchmark. Each published table should list the date and model it was produced with.
 
-<!-- After a full run, paste the table from eval/RESULTS.md here, with the date and model. -->
+**Results.** First full run, December 2026. Model: `openai/gpt-oss-120b` on Groq's free tier. The run was spread over two sessions, because the free tier caps usage at 200,000 tokens per day.
+
+| Tasks evaluated | Reached approved PR | Median coder attempts | Blocker detected |
+|---|---|---|---|
+| 10/10 | 8/9 (89%) | 1 | 1/1 |
+
+| Difficulty | Passed | Median coder attempts |
+|---|---|---|
+| Easy | 3/3 | 1 |
+| Medium | 4/4 | 1 |
+| Hard | 1/2 | 1 |
+
+<details>
+<summary>Per-task results</summary>
+
+| Task | Difficulty | Outcome | Coder attempts | Time (s) |
+|---|---|---|---|---|
+| readme-usage | easy | PASS | 1 | 194 |
+| module-docstring | easy | PASS | 1 | 106 |
+| add-health | easy | PASS | 1 | 138 |
+| get-note-by-index | medium | PASS | 1 | 157 |
+| delete-note | medium | PASS | 1 | 148 |
+| clear-notes | medium | PASS | 1 | 142 |
+| search-notes | medium | PASS | 1 | 160 |
+| pagination | hard | PASS | 1 | 200 |
+| note-ids | hard | FAIL | 0 | 20 |
+| blocker-missing-module | blocker | PASS (stopped with a `BLOCKER:` plan) | 0 | 52 |
+
+</details>
+
+**The failure.** `note-ids` (hard) stopped after 20 seconds, before the Coder ran. The Planner's structured-output call failed twice with Groq's `Tool choice is required, but model did not call a tool` error, so no change was proposed. It is a provider-side tool-call error and not a wrong answer, but it is counted as a failure because the pipeline did not deliver a pull request.
+
+**How to read this.** All ten tasks run on one small notes app, with one model and one run per task. The numbers show that the pipeline is reliable on small, well-specified changes. They say little about large codebases or ambiguous tasks, and a single run per task cannot show how often the same task would pass. The raw data is in [`eval/results.json`](eval/results.json).
 
 ## Security model
 
@@ -423,22 +456,50 @@ For production, use a small VM with a persistent volume, HTTPS, a single uvicorn
 
 ## Known limitations
 
-- **Public repositories only.** Private repos need a wider OAuth scope and per-user MCP sessions.
-- **Python-centric indexing.** Code chunks come from Python files. Other languages rely on the file list and README.
-- **Small and medium repos.** About 100 MB and 400 files, with prompts budgeted for an 8k-token request on Groq's free tier.
-- **Tests depend on the repo.** Projects needing databases, services or unusual toolchains may fail the test step for environment reasons.
-- **Builds stop if the tab closes.** Runs are streamed, not queued in the background.
-- **Development-grade defaults.** OAuth state is held in memory and the cookie is not `Secure` until you serve HTTPS.
+DevPilot is a working prototype built to run locally on free tiers. These are its known limits and the reasons behind them, so you can judge whether it fits your repository.
+
+**Scope**
+
+- **Public repositories only.** Private repos need a wider OAuth scope (`repo`) and per-user MCP sessions, because the GitHub MCP server currently uses one read-only token.
+- **Code retrieval covers Python files only.** The indexer reads `.py` files and chunks them with a Python AST chunker. For JavaScript, Go, Java and other languages, the agents see the file list and the README but no retrieved code chunks, and repo chat answers are limited in the same way.
+- **Tests run for Python projects only.** The Docker sandbox accepts only `python` and `python3` commands (for example `pytest`). A change to a non-Python project can be proposed and reviewed but not executed. Only `.py` files are syntax-checked before a change is applied.
+- **Tests depend on the repo.** Projects that need databases, external services or unusual toolchains may fail the test step for environment reasons.
+
+**Scale**
+
+- **Small and medium repositories only** (about 100 MB and 400 files). Large repositories are out of scope, for four reasons:
+  - *Embedding runs on your CPU.* Every chunk of every Python file is embedded locally by a 640 MB code model, so indexing time grows with the number of chunks. A large repository takes a long time to index, and the first chat on a repo waits for it.
+  - *Memory.* Attention memory grows with the batch size and with the square of the chunk length. Embedding a whole repository in one call once requested a roughly 20 GB buffer and failed. Embedding now runs in small batches on truncated chunks (`EMBED_BATCH_SIZE`, `EMBED_MAX_CHARS`), which bounds memory but not time.
+  - *The LLM budget.* Groq's free tier allows 8,000 tokens per request, so prompts are heavily trimmed. The agents see the top few retrieved chunks and a truncated file list, not the whole repository, which weakens results when the relevant code is spread widely.
+  - *Disk and clone time.* Each run clones the repository and keeps a workspace copy.
+- **Not measured at scale.** The evaluation uses a tiny repository, and indexing speed on large repositories has not been benchmarked.
+
+**Reliability**
+
+- **Free-tier LLM limits.** Groq's free tier caps usage at 200,000 tokens per day. Running the 10-task evaluation took two sessions for that reason, and a rate limit ends a run with an error.
+- **Intermittent provider errors.** The provider sometimes returns malformed structured output, for example "Tool choice is required, but model did not call a tool". One of the ten evaluation tasks failed this way. Some steps retry, but a persistent failure ends the run.
+- **One model tested.** Only `openai/gpt-oss-120b` on Groq has been tested. Free OpenRouter models failed in testing, and other models are untested.
+- **Automated retries are capped.** After the maximum number of automated attempts, a run stops without a result to approve.
+- **The AI reviewer is not infallible.** It can approve a flawed change or reject a good one. That is why nothing is pushed without human approval.
 - **Small evaluation.** The benchmark covers a fixed set of tasks on a tiny repository, so it does not show how DevPilot behaves on large or unusual codebases.
+
+**Operations**
+
+- **Builds stop if the tab closes.** Runs are streamed, not queued in the background.
+- **Local, single machine.** It needs a Docker daemon, a persistent disk and a few GB of RAM. State lives in local SQLite and ChromaDB folders, so it is not set up for multi-user hosting.
+- **Development-grade defaults.** OAuth state is held in memory and the cookie is not `Secure` until you serve HTTPS.
 
 ## Roadmap
 
 - [ ] Background job queue so builds survive closed tabs
 - [ ] Private repositories with per-user MCP sessions
-- [ ] Multi-language chunking for retrieval
+- [ ] Multi-language chunking for retrieval (for example with tree-sitter)
+- [ ] Large-repository support: chunk caps, file prioritisation and background indexing with progress
+- [ ] Run tests for non-Python projects in the sandbox
 - [ ] Docker Compose for one-command setup
 - [x] Evaluation harness (`eval/`)
-- [ ] Publish pass-rate results and extend the task set to larger repositories
+- [x] Publish the first evaluation results
+- [ ] Rerun after the latest fixes and extend the task set to larger repositories
 - [ ] Tests for the app store, auth routes and agent helpers
 - [ ] OAuth token refresh, or a GitHub App for finer permissions
 - [ ] Per-run scoping of terminal tools
